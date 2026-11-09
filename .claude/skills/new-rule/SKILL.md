@@ -1,40 +1,40 @@
 ---
 name: new-rule
-description: Dodaje regułę walidacji Vxx do projektu HDiSED według jednego wzorca (test dbt, wpis w katalogu reguł, dokumentacja, test na danych z błędami). Używaj przy implementacji reguł V01–V16 w sesjach 7–9 lub przy dodawaniu nowej reguły.
-argument-hint: "<ID reguły, np. V07>"
+description: Adds a validation rule Vxx to the HDiSED project following one shared pattern (dbt test, rule catalog entry, documentation, test on data with injected errors). Use when implementing rules V01–V16 in sessions 7–9 or adding a new rule.
+argument-hint: "<rule ID, e.g. V07>"
 ---
 
-# Nowa reguła walidacji $ARGUMENTS
+# New validation rule $ARGUMENTS
 
-Wszystkie reguły mają ten sam kształt, żeby raport, bramka jakości i ewaluacja działały bez zmian.
+All rules share the same shape so that the report, the quality gate and the evaluation work without changes.
 
-## 1. Specyfikacja
-- Odczytaj wiersz reguły `$ARGUMENTS` z `docs/context.md` §5 (nazwa, implementacja, ważność) oraz odpowiadający błąd z §6.
-- Jeśli reguły nie ma w katalogu, zapytaj użytkownika o nazwę, grupę, ważność i sposób wykrycia, a potem dopisz ją do §5.
+## 1. Specification
+- Read the row for rule `$ARGUMENTS` in `docs/context.md` §5 (name, implementation, severity) and the matching error in §6.
+- If the rule is not in the catalog, ask the user for its name, group, severity and detection method, then add it to §5.
 
-## 2. Katalog reguł
-Dopisz wiersz do `dbt/seeds/validation_rules.csv`:
+## 2. Rule catalog
+Add a row to `dbt/seeds/validation_rules.csv`:
 `rule_id,name,rule_group,severity,object_type,description`
-Grupy: `attributes`, `geometry`, `topology`, `domain`. `object_type`: `node` albo `edge`.
+Groups: `attributes`, `geometry`, `topology`, `domain`. `object_type`: `node` or `edge`.
 
-## 3. Test dbt
-- Reguły z wbudowanych testów dbt (`unique`, `not_null`, `accepted_values`, `relationships`) i makra `in_range`: dodaj test w `schema.yml` modelu staging z `name: <rule_id>_<opis>`.
-- Pozostałe: plik `dbt/tests/<rule_id_lowercase>_<opis>.sql`, np. `v07_endpoint_mismatch.sql`.
-- Każdy test zwraca kolumny: `object_id`, `details` (jsonb z wartościami pomiaru) oraz `geom`, jeśli dotyczy.
-- Konfiguracja na górze pliku:
+## 3. dbt test
+- Rules based on built-in dbt tests (`unique`, `not_null`, `accepted_values`, `relationships`) and the `in_range` macro: add the test in the staging model's `schema.yml` with `name: <rule_id>_<description>`.
+- Everything else: a file `dbt/tests/<rule_id_lowercase>_<description>.sql`, e.g. `v07_endpoint_mismatch.sql`.
+- Every test returns the columns `object_id`, `details` (jsonb with the measured values) and `geom` where applicable.
+- Configuration at the top of the file:
   ```sql
   {{ config(severity='warn', store_failures=true, tags=['validation', 'geometry'], meta={'rule_id': 'V07'}) }}
   ```
-  `severity='error'` dla ERROR. Tolerancje tylko przez `var()` z wartością domyślną, nigdy na sztywno.
-- Używaj funkcji PostGIS z indeksem GiST (`ST_DWithin` zamiast `ST_Distance < x` w złączeniach).
+  Use `severity='error'` for ERROR rules. Tolerances only via `var()` with a default, never hard-coded.
+- Use PostGIS functions that can use a GiST index (`ST_DWithin` instead of `ST_Distance < x` in joins).
 
-## 4. Włączenie do validation.issues
-Upewnij się, że model `validation.issues` obejmuje nową tabelę wyników (zwykle przez makro iterujące po regułach z seeda). Sprawdź po `dbt build`, że wiersze reguły pojawiają się w `issues` z poprawnym `rule_id` i `severity`.
+## 4. Include in validation.issues
+Make sure the `validation.issues` model picks up the new results table (usually through a macro iterating over the rules in the seed). After `dbt build`, check that the rule's rows appear in `issues` with the correct `rule_id` and `severity`.
 
-## 5. Weryfikacja na danych
-- Czysta sieć: reguła zwraca 0 wierszy.
-- Dane z wstrzykniętym błędem: reguła wykrywa obiekty z `ground_truth.csv` o `expected_rule = $ARGUMENTS`.
-- Dodaj test pytest w `tests/validation/test_rules.py` sparametryzowany po `rule_id`, który ładuje mały zbiór testowy i sprawdza oba przypadki.
+## 5. Verify on data
+- Clean network: the rule returns 0 rows.
+- Data with injected errors: the rule detects the objects in `ground_truth.csv` with `expected_rule = $ARGUMENTS`.
+- Add a pytest test in `tests/validation/test_rules.py`, parametrised by `rule_id`, that loads a small test dataset and checks both cases.
 
-## 6. Dokumentacja
-Opis reguły w `schema.yml` (pole `description`): co sprawdza, dlaczego to błąd w sieci wodociągowej, jaka tolerancja i ważność. Z tego powstaje `dbt docs`, czyli wymagany „opis reguł walidacji”.
+## 6. Documentation
+Describe the rule in `schema.yml` (`description` field): what it checks, why it is an error in a water network, the tolerance and the severity. `dbt docs` builds the required "description of validation rules" from this. Write it in English.

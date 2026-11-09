@@ -1,141 +1,141 @@
-# Cele i plan sesji HDiSED
+# HDiSED goals and session plan
 
-> `/start-session N` czyta tylko sekcję „Sesja N” oraz cele, których dotyczy.
-> Checkboxy aktualizuje `/end-session`.
+> `/start-session N` reads only the "Session N" section and the goals it refers to.
+> Checkboxes are updated by `/end-session`.
 
-## Cele projektu
+## Project goals
 
-### MVP (wymagane przez prowadzącego)
-- [ ] **G1. Pipeline ETL**: sieć EPANET → `nodes.csv`, `edges.csv` → PostGIS → Neo4j, uruchamiany jednym poleceniem `hdised run-all`.
-- [ ] **G2. Walidacja**: reguły V01–V16 w PostGIS jako testy dbt, bramka jakości, opis reguł w `dbt docs`.
-- [ ] **G3. Graf**: idempotentne ładowanie do Neo4j z rekonsyliacją liczności, długości i liczby składowych.
-- [ ] **G4. Demonstracja**: zapytania Q1–Q8 w `cypher/`, uruchamiane przez `hdised queries`.
-- [ ] **G5. Rezultat**: zbiór wejściowy (czysty i z błędami) i wynikowy w `data/`, dokumentacja reguł.
+### MVP (required by the instructor)
+- [ ] **G1. ETL pipeline**: EPANET network → `nodes.csv`, `edges.csv` → PostGIS → Neo4j, run with a single `hdised run-all` command.
+- [ ] **G2. Validation**: rules V01–V16 in PostGIS as dbt tests, quality gate, rule descriptions in `dbt docs`.
+- [ ] **G3. Graph**: idempotent load into Neo4j with reconciliation of counts, lengths and number of components.
+- [ ] **G4. Demonstration**: queries Q1–Q8 in `cypher/`, run via `hdised queries`.
+- [ ] **G5. Deliverables**: input datasets (clean and with errors) and output dataset in `data/`, rule documentation.
 
-### Rozszerzenia
-- [ ] **G6. Raport błędów**: HTML, CSV i GeoPackage z `validation.issues`.
-- [ ] **G7. Ewaluacja walidacji**: precyzja, czułość, F1 na regułę względem ground truth.
-- [ ] **G8. Izolacja awarii**: Q7 z syntetycznymi zaworami odcinającymi.
-- [ ] **G9. LLM raport**: opis niespójności z weryfikacją liczb.
-- [ ] **G10. LLM text→Cypher**: pytania w języku naturalnym, tylko odczyt, ewaluacja na 30 pytaniach.
+### Extensions
+- [ ] **G6. Error report**: HTML, CSV and GeoPackage built from `validation.issues`.
+- [ ] **G7. Validation evaluation**: precision, recall and F1 per rule against ground truth.
+- [ ] **G8. Failure isolation**: Q7 with synthetic isolation valves.
+- [ ] **G9. LLM report**: description of inconsistencies with number verification.
+- [ ] **G10. LLM text→Cypher**: natural-language questions, read-only, evaluated on 30 questions.
 
-### Poza zakresem
-Airflow, autonaprawa danych przez LLM, symulacja hydrauliczna, interfejs webowy (poza opcjonalnym czatem Streamlit w S15).
+### Out of scope
+Airflow, automatic data repair by the LLM, hydraulic simulation, web UI (except the optional Streamlit chat in S15).
 
 ---
 
-## Plan sesji
+## Session plan
 
-Każda sesja trwa około 1–3 godzin. Kolejność jest wiążąca, bo sesje budują na sobie.
+Each session takes about 1–3 hours. The order is binding because sessions build on each other.
 
-### Sesja 1: Szkielet projektu `[09–15.11]` · G1
-- **Cel**: działający szkielet pakietu i CLI, połączenia z bazami.
-- **Zakres**: `pyproject.toml` (uv, Python 3.11, ruff, pytest), pakiet `etl/` z `config.py` (pydantic-settings, `.env`), `cli.py` (Typer) z poleceniami-zaślepkami z architektury, polecenie `hdised doctor`, `Makefile`.
-- **Kryteria akceptacji**:
-  - [ ] `docker compose up -d` stawia PostGIS i Neo4j (healthy).
-  - [ ] `uv run hdised doctor` raportuje: PostGIS + wersja PostGIS, schematy `raw/staging/validation/marts`, Neo4j + APOC + GDS.
-  - [ ] `uv run hdised --help` pokazuje wszystkie polecenia z `docs/context.md` §3.
-  - [ ] `ruff` i `pytest` przechodzą (minimum jeden test configu).
-- **Poza zakresem**: logika ETL.
+### Session 1: Project skeleton `[Nov 9–15]` · G1
+- **Goal**: working package and CLI skeleton, database connectivity.
+- **Scope**: `pyproject.toml` (uv, Python 3.11, ruff, pytest), `etl/` package with `config.py` (pydantic-settings, `.env`), `cli.py` (Typer) with stub commands from the architecture, `hdised doctor` command, `Makefile`.
+- **Acceptance criteria**:
+  - [ ] `docker compose up -d` brings PostGIS and Neo4j up (healthy).
+  - [ ] `uv run hdised doctor` reports: PostGIS + PostGIS version, schemas `raw/staging/validation/marts`, Neo4j + APOC + GDS.
+  - [ ] `uv run hdised --help` lists all commands from `docs/context.md` §3.
+  - [ ] `ruff` and `pytest` pass (at least one config test).
+- **Out of scope**: ETL logic.
 
-### Sesja 2: Ekstrakcja z WNTR `[09–15.11]` · G1
-- **Cel**: `hdised extract --network Net3` zapisuje `data/raw/Net3/nodes.csv` i `edges.csv` w lokalnym układzie.
-- **Zakres**: `etl/extract.py`, mapowanie typów EPANET na model z `context.md` §4, sieci wbudowane w WNTR lub plik `.inp` z dysku.
-- **Kryteria akceptacji**:
-  - [ ] Liczby węzłów i krawędzi zgodne z `WaterNetworkModel.describe()`.
-  - [ ] Pompy i zawory są w `edges.csv` z właściwym `edge_type`.
-  - [ ] Testy pytest dla mapowania typów i kompletności kolumn.
+### Session 2: Extraction from WNTR `[Nov 9–15]` · G1
+- **Goal**: `hdised extract --network Net3` writes `data/raw/Net3/nodes.csv` and `edges.csv` in local coordinates.
+- **Scope**: `etl/extract.py`, mapping EPANET types to the model in `context.md` §4, networks bundled with WNTR or an `.inp` file from disk.
+- **Acceptance criteria**:
+  - [ ] Node and edge counts match `WaterNetworkModel.describe()`.
+  - [ ] Pumps and valves are in `edges.csv` with the correct `edge_type`.
+  - [ ] pytest tests for type mapping and column completeness.
 
-### Sesja 3: Georeferencja `[09–15.11]` · G1
-- **Cel**: sieć w EPSG:2180 z geometrią WKT, gotowa do podglądu w QGIS.
-- **Zakres**: `etl/georef.py` (transformacja afiniczna: skala, obrót, przesunięcie; parametry w `data/output/georef.json`), budowa `LINESTRING` z wierzchołków lub prostej, eksport GeoPackage.
-- **Kryteria akceptacji**:
-  - [ ] Końce każdej rury pokrywają się z jej węzłami (odległość 0).
-  - [ ] `ST_Length` geometrii ≈ `length_m` po skalowaniu (raport rozbieżności w logu).
-  - [ ] GeoPackage otwiera się w QGIS na podkładzie OSM w zadanej lokalizacji.
+### Session 3: Georeferencing `[Nov 9–15]` · G1
+- **Goal**: network in EPSG:2180 with WKT geometry, ready for QGIS.
+- **Scope**: `etl/georef.py` (affine transform: scale, rotation, offset; parameters in `data/output/georef.json`), `LINESTRING` from vertices or a straight line, GeoPackage export.
+- **Acceptance criteria**:
+  - [ ] Every pipe's endpoints coincide with its nodes (distance 0).
+  - [ ] Geometric `ST_Length` ≈ `length_m` after scaling (discrepancies reported in the log).
+  - [ ] The GeoPackage opens in QGIS on an OSM basemap at the chosen location.
 
-### Sesja 4: Generator błędów, część 1 `[16–22.11]` · G5, G7
-- **Cel**: framework wstrzykiwania z ground truth i 5 typów błędów.
-- **Zakres**: `etl/inject.py` (rejestr typów błędów, `--rate`, `--seed`, `--types`), typy: duplikat węzła, duplikat rekordu, nieciągłość geometrii, niezgodna długość, pętla własna.
-- **Kryteria akceptacji**:
-  - [ ] Ten sam seed daje identyczny wynik (test).
-  - [ ] Każda zmiana ma wiersz w `ground_truth.csv`.
-  - [ ] Wynik w `data/injected/<sieć>/<seed>/`.
+### Session 4: Error injector, part 1 `[Nov 16–22]` · G5, G7
+- **Goal**: injection framework with ground truth and 5 error types.
+- **Scope**: `etl/inject.py` (error type registry, `--rate`, `--seed`, `--types`), types: duplicate node, duplicate record, geometry gap, length mismatch, self-loop.
+- **Acceptance criteria**:
+  - [ ] The same seed produces an identical result (test).
+  - [ ] Every change has a row in `ground_truth.csv`.
+  - [ ] Output in `data/injected/<network>/<seed>/`.
 
-### Sesja 5: Generator błędów, część 2 `[16–22.11]` · G5, G7, G8
-- **Cel**: pozostałe typy błędów i syntetyczne zawory odcinające.
-- **Zakres**: rura wisząca, odcięty fragment (usunięcie mostu), przecięcie bez węzła, błędne atrybuty, błędna referencja; opcja `--add-valves`.
-- **Kryteria akceptacji**:
-  - [ ] Wszystkie 10 typów z `context.md` §6 działa i ma testy.
-  - [ ] Usunięty most rzeczywiście tworzy nową składową (sprawdzone w testach).
+### Session 5: Error injector, part 2 `[Nov 16–22]` · G5, G7, G8
+- **Goal**: remaining error types and synthetic isolation valves.
+- **Scope**: dangling pipe, disconnected fragment (bridge removal), crossing without a node, invalid attributes, broken reference; `--add-valves` option.
+- **Acceptance criteria**:
+  - [ ] All 10 types from `context.md` §6 work and have tests.
+  - [ ] A removed bridge really creates a new component (verified in tests).
 
-### Sesja 6: Ładowanie do raw `[16–22.11]` · G1
-- **Cel**: `hdised load-raw` ładuje CSV do `raw.nodes` i `raw.edges`.
-- **Zakres**: `etl/load_raw.py` (`COPY` przez psycopg, kolumna `run_id`, tabela `raw.runs` z metadanymi przebiegu).
-- **Kryteria akceptacji**:
-  - [ ] Ponowne ładowanie z nowym `run_id` nie miesza danych przebiegów.
-  - [ ] Dane w `raw` są identyczne z CSV (test liczności i sum kontrolnych).
+### Session 6: Raw load `[Nov 16–22]` · G1
+- **Goal**: `hdised load-raw` loads CSVs into `raw.nodes` and `raw.edges`.
+- **Scope**: `etl/load_raw.py` (`COPY` via psycopg, `run_id` column, `raw.runs` table with run metadata).
+- **Acceptance criteria**:
+  - [ ] Reloading with a new `run_id` does not mix data from different runs.
+  - [ ] Data in `raw` is identical to the CSVs (count and checksum test).
 
-### Sesja 7: dbt staging i reguły V01–V05 `[23.11–06.12]` · G2
-- **Cel**: projekt dbt, modele staging, reguły atrybutowe.
-- **Zakres**: `dbt/` (profile przez zmienne środowiskowe), `stg_nodes`, `stg_edges` (typy, `ST_GeomFromText`, SRID, `ST_MakeValid`), seed `validation_rules.csv`, makro `in_range`, testy V01–V05 z `store_failures`.
-- **Kryteria akceptacji**:
-  - [ ] `dbt build` na czystym Net3: 0 naruszeń.
-  - [ ] Na danych z błędami testy V01–V05 wykrywają wstrzyknięte błędy.
+### Session 7: dbt staging and rules V01–V05 `[Nov 23 – Dec 6]` · G2
+- **Goal**: dbt project, staging models, attribute rules.
+- **Scope**: `dbt/` (profile via environment variables), `stg_nodes`, `stg_edges` (types, `ST_GeomFromText`, SRID, `ST_MakeValid`), `validation_rules.csv` seed, `in_range` macro, tests V01–V05 with `store_failures`.
+- **Acceptance criteria**:
+  - [ ] `dbt build` on clean Net3: 0 violations.
+  - [ ] On data with errors, tests V01–V05 detect the injected errors.
 
-### Sesja 8: Reguły geometryczne V06–V10 `[23.11–06.12]` · G2
-- **Cel**: reguły geometrii (skill `/new-rule`).
-- **Kryteria akceptacji**:
-  - [ ] Każda reguła ma test dbt, wpis w seedzie i opis w `schema.yml`.
-  - [ ] Czysty Net3: 0 naruszeń; dane z błędami: wykryte odpowiadające błędy.
+### Session 8: Geometry rules V06–V10 `[Nov 23 – Dec 6]` · G2
+- **Goal**: geometry rules (`/new-rule` skill).
+- **Acceptance criteria**:
+  - [ ] Every rule has a dbt test, a seed entry and a description in `schema.yml`.
+  - [ ] Clean Net3: 0 violations; data with errors: matching errors detected.
 
-### Sesja 9: Reguły topologiczne i domenowe V11–V16 `[23.11–06.12]` · G2
-- **Cel**: topologia i spójność.
-- **Zakres**: V11–V16, model `int_components` (składowe z rekurencyjnego CTE), indeksy GiST.
-- **Kryteria akceptacji**:
-  - [ ] Jak w Sesji 8 dla V11–V16.
-  - [ ] `dbt build` na Net3 trwa < 60 s.
+### Session 9: Topology and domain rules V11–V16 `[Nov 23 – Dec 6]` · G2
+- **Goal**: topology and connectivity.
+- **Scope**: V11–V16, `int_components` model (components from a recursive CTE), GiST indexes.
+- **Acceptance criteria**:
+  - [ ] As in Session 8 for V11–V16.
+  - [ ] `dbt build` on Net3 takes < 60 s.
 
-### Sesja 10: Bramka jakości, marts i raport `[23.11–06.12]` · G2, G6
-- **Cel**: `validation.issues`, `validation.quarantine`, `marts.graph_nodes/graph_edges`, `hdised report`.
-- **Zakres**: model łączący wyniki testów w `issues`, logika bramki, `etl/report.py` (HTML z Jinja2, CSV, GeoPackage).
-- **Kryteria akceptacji**:
-  - [ ] Obiekty z ERROR nie występują w `marts`.
-  - [ ] Raport HTML ma podsumowanie na regułę i listę obiektów; GeoPackage otwiera się w QGIS.
+### Session 10: Quality gate, marts and report `[Nov 23 – Dec 6]` · G2, G6
+- **Goal**: `validation.issues`, `validation.quarantine`, `marts.graph_nodes/graph_edges`, `hdised report`.
+- **Scope**: model combining test results into `issues`, gate logic, `etl/report.py` (HTML via Jinja2, CSV, GeoPackage).
+- **Acceptance criteria**:
+  - [ ] Objects with an ERROR do not appear in `marts`.
+  - [ ] The HTML report has a per-rule summary and an object list; the GeoPackage opens in QGIS.
 
-### Sesja 11: Ładowanie do Neo4j `[07–13.12]` · G3
-- **Cel**: `hdised load-graph` z rekonsyliacją.
-- **Zakres**: `etl/load_graph.py` (constraints, partie po 1000, `UNWIND`+`MERGE`, etykiety typu, usuwanie obiektów spoza bieżącego `run_id`), rekonsyliacja.
-- **Kryteria akceptacji**:
-  - [ ] Dwukrotne uruchomienie daje identyczny graf (test idempotencji).
-  - [ ] Rekonsyliacja: liczności, suma `length_m`, liczba składowych zgodne z PostGIS; rozbieżność = kod wyjścia ≠ 0.
+### Session 11: Neo4j load `[Dec 7–13]` · G3
+- **Goal**: `hdised load-graph` with reconciliation.
+- **Scope**: `etl/load_graph.py` (constraints, batches of 1000, `UNWIND`+`MERGE`, type labels, removal of objects outside the current `run_id`), reconciliation.
+- **Acceptance criteria**:
+  - [ ] Running twice yields an identical graph (idempotency test).
+  - [ ] Reconciliation: counts, total `length_m` and number of components match PostGIS; a mismatch exits with a non-zero code.
 
-### Sesja 12: Zapytania Q1–Q8 `[07–13.12]` · G4, G8
-- **Cel**: `cypher/q1..q8.cypher` i `hdised queries` z wynikami w terminalu i w `reports/queries.md`.
-- **Kryteria akceptacji**:
-  - [ ] Każde zapytanie wykonuje się na Net3 bez błędu i ma opis „co dowodzi”.
-  - [ ] Q6 = liczba składowych z V15; Q7 zwraca niepusty zestaw zaworów na danych z `--add-valves`.
+### Session 12: Queries Q1–Q8 `[Dec 7–13]` · G4, G8
+- **Goal**: `cypher/q1..q8.cypher` and `hdised queries` printing results to the terminal and to `reports/queries.md`.
+- **Acceptance criteria**:
+  - [ ] Every query runs on Net3 without errors and has a "what it proves" description.
+  - [ ] Q6 = component count from V15; Q7 returns a non-empty set of valves on data built with `--add-valves`.
 
-### Sesja 13: Ewaluacja i run-all `[14–20.12]` · G1, G7
-- **Cel**: `hdised evaluate`, `hdised run-all`, test end-to-end.
-- **Kryteria akceptacji**:
-  - [ ] Tabela precyzji, czułości i F1 na regułę w `reports/evaluation.md`.
-  - [ ] `run-all` na czystym i zepsutym Net3 przechodzi od początku do końca.
-  - [ ] Test e2e w pytest (oznaczony `@pytest.mark.e2e`).
+### Session 13: Evaluation and run-all `[Dec 14–20]` · G1, G7
+- **Goal**: `hdised evaluate`, `hdised run-all`, end-to-end test.
+- **Acceptance criteria**:
+  - [ ] Precision, recall and F1 per rule in `reports/evaluation.md`.
+  - [ ] `run-all` on clean and corrupted Net3 completes end to end.
+  - [ ] e2e test in pytest (marked `@pytest.mark.e2e`).
 
-### Sesja 14: LLM, raport niespójności `[21–31.12]` · G9
-- **Zakres**: `etl/llm/client.py` (Ollama HTTP), `etl/llm/report.py`, weryfikator liczb i ID.
-- **Kryteria akceptacji**:
-  - [ ] Raport po polsku dla danych z błędami; weryfikator odrzuca tekst z liczbą spoza danych (test z atrapą modelu).
+### Session 14: LLM inconsistency report `[Dec 21–31]` · G9
+- **Scope**: `etl/llm/client.py` (Ollama HTTP), `etl/llm/report.py`, number and ID verifier.
+- **Acceptance criteria**:
+  - [ ] Report generated for data with errors; the verifier rejects text containing a number not present in the data (test with a fake model).
 
-### Sesja 15: LLM, text→Cypher `[21–31.12]` · G10
-- **Zakres**: `etl/llm/text2cypher.py`, `hdised ask`, zabezpieczenia z `context.md` §8, zbiór 30 pytań w `tests/llm/questions.yaml`, opcjonalnie czat Streamlit.
-- **Kryteria akceptacji**:
-  - [ ] Zapytanie z klauzulą zapisu jest zawsze odrzucane (test).
-  - [ ] Execution accuracy i średni czas odpowiedzi w `reports/llm_eval.md`.
+### Session 15: LLM text→Cypher `[Dec 21–31]` · G10
+- **Scope**: `etl/llm/text2cypher.py`, `hdised ask`, safeguards from `context.md` §8, 30-question set in `tests/llm/questions.yaml`, optional Streamlit chat.
+- **Acceptance criteria**:
+  - [ ] A query containing a write clause is always rejected (test).
+  - [ ] Execution accuracy and mean response time in `reports/llm_eval.md`.
 
-### Sesja 16: Dokumentacja i oddanie `[21–31.12]` · G5
-- **Zakres**: `dbt docs generate`, README końcowe, przykładowe zbiory w `data/`, aktualizacja `docs/architektura.html`, przegląd ADR.
-- **Kryteria akceptacji**:
-  - [ ] Świeży klon + instrukcja z README = działający pipeline.
-  - [ ] Wszystkie cele G1–G5 odhaczone.
+### Session 16: Documentation and submission `[Dec 21–31]` · G5
+- **Scope**: `dbt docs generate`, final README, sample datasets in `data/`, update of `docs/architecture.html`, ADR review.
+- **Acceptance criteria**:
+  - [ ] Fresh clone + README instructions = working pipeline.
+  - [ ] All goals G1–G5 checked off.

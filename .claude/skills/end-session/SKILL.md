@@ -1,53 +1,54 @@
 ---
 name: end-session
-description: Zamyka bieżącą sesję projektu HDiSED. Weryfikuje kryteria akceptacji, uruchamia testy, aktualizuje progress.md, goals.md i decisions.md, tworzy commit i wskazuje następny krok. Użycie /end-session.
+description: Closes the current HDiSED session. Verifies acceptance criteria, runs tests, updates progress.md, goals.md and decisions.md, commits and points to the next step. Usage /end-session.
 disable-model-invocation: true
 ---
 
-# Zamknięcie sesji
+# Close the session
 
-Sesja kończy się stanem, z którego następna (z pustym kontekstem) może ruszyć bez dopytywania.
+A session ends in a state from which the next one (starting with an empty context) can continue without asking questions.
 
-## 1. Ustal sesję
-Numer z nazwy gałęzi `session/NN-...` (`git branch --show-current`). Jeśli gałąź nie pasuje, zapytaj użytkownika.
+## 1. Identify the session
+Take the number from the branch name `session/NN-...` (`git branch --show-current`). If the branch does not match, ask the user.
 
-## 2. Sprawdzenia jakości
-Uruchom i pokaż wynik w skrócie:
+## 2. Quality checks
+Run and show a short summary of the results:
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run pytest -q -m "not e2e"
 ```
-Jeśli sesja zmieniała `dbt/`: `cd dbt && uv run dbt build`.
-Jeśli sesja zmieniała ładowanie do Neo4j lub `cypher/`: uruchom odpowiednie polecenie `hdised`.
-Nie ukrywaj błędów. Niezaliczony test zostaje opisany w dzienniku jako znany problem, a nie wyłączony.
+If the session changed `dbt/`: `cd dbt && uv run dbt build`.
+If the session changed the Neo4j load or `cypher/`: run the relevant `hdised` command.
+Do not hide failures. A failing test is recorded in the log as a known issue, never disabled.
 
-## 3. Kryteria akceptacji
-Przejdź po kryteriach z sekcji „Sesja N” w `docs/goals.md`. Każde oznacz:
-- `[x]` spełnione, z dowodem (polecenie, wynik, test),
-- `[ ]` niespełnione, z powodem.
-Odhacz w `goals.md` tylko spełnione. Jeśli wszystkie kryteria sesji są spełnione i cel G jest w całości zrealizowany, odhacz też cel G.
+## 3. Acceptance criteria
+Go through the criteria in the "Session N" section of `docs/goals.md`. Mark each one:
+- `[x]` met, with evidence (command, output, test),
+- `[ ]` not met, with the reason.
+Tick only the met criteria in `goals.md`. If all criteria of the session are met and a G goal is fully achieved, tick the G goal too.
 
-## 4. Aktualizacja dokumentacji
+## 4. Update the documentation
 - `docs/progress.md`:
-  - tabela statusu: sesja N → „zrobiona” albo „częściowo”, data; dodaj wiersz dla sesji N+1 jako „do zrobienia”, jeśli go nie ma,
-  - nowy wpis na górze dziennika w formacie:
+  - status table: session N → "done" or "partial", with the date; add a "to do" row for session N+1 if missing,
+  - a new entry at the top of the log in this format:
     ```
-    ### Sesja N: <tytuł> (DD.MM.RRRR)
-    - Zrobione: ...
-    - Niezrobione / znane problemy: ...
-    - Decyzje: ADR-xxx albo „brak”
-    - Pliki kluczowe: ...
-    - Następny krok: ...
+    ### Session N: <title> (YYYY-MM-DD)
+    - Done: ...
+    - Not done / known issues: ...
+    - Decisions: ADR-xxx or "none"
+    - Key files: ...
+    - Next step: ...
     ```
-  - nowe pomysły spoza zakresu dopisz do „Na później”.
-- `docs/decisions.md`: jeśli w sesji zapadła decyzja architektoniczna, dopisz ADR.
-- `docs/context.md`: zaktualizuj tylko wtedy, gdy zmienił się model danych, katalog reguł lub interfejs CLI.
-- Nie przepisuj historii dziennika.
+  - add new out-of-scope ideas to "Later".
+- `docs/decisions.md`: if an architectural decision was made in the session, add an ADR.
+- `docs/context.md`: update only if the data model, rule catalog or CLI interface changed.
+- Never rewrite earlier log entries.
+- Write everything in English.
 
 ## 5. Commit
-- Pokaż `git status` i `git diff --stat`.
-- Commit w formacie Conventional Commits z numerem sesji, np. `feat(s07): modele staging i reguły V01–V05`. Kilka logicznych commitów jest w porządku.
-- Nie wypychaj (`git push`) i nie merguj bez wyraźnej prośby użytkownika. Zaproponuj: `git push -u origin session/NN-...` i merge do `main`.
+- Show `git status` and `git diff --stat`.
+- Commit using Conventional Commits with the session number, e.g. `feat(s07): staging models and rules V01–V05`. Several logical commits are fine.
+- Do not push or merge unless the user explicitly asks. Suggest: `git push -u origin session/NN-...` and a merge into `main`.
 
-## 6. Podsumowanie dla użytkownika
-Krótko po polsku: co zrobione, co nie, wynik testów, numer i cel następnej sesji. Zaproponuj `/clear` przed `/start-session N+1`, żeby następna sesja zaczęła z czystym kontekstem.
+## 6. Summary for the user
+Briefly: what was done, what was not, test results, number and goal of the next session. Suggest `/clear` before `/start-session N+1` so the next session starts with a clean context.

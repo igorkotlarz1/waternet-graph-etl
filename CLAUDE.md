@@ -1,48 +1,48 @@
-# HDiSED – ETL sieci wodociągowej do grafu
+# HDiSED – Water network ETL into a graph
 
-Projekt zaliczeniowy z przedmiotu **HDiSED** (Hurtownie Danych i Systemy Eksploracji Danych), Projekt 4.
-Pipeline: sieci EPANET (WNTR) → PostGIS + dbt (walidacja) → Neo4j (graf) → Cypher, GDS, lokalny LLM.
+Course project for **HDiSED** (Data Warehouses and Data Mining Systems), Project 4.
+Pipeline: EPANET networks (WNTR) → PostGIS + dbt (validation) → Neo4j (graph) → Cypher, GDS, local LLM.
 
-## Jak pracujemy
+## How we work
 
-- Praca odbywa się w **numerowanych sesjach**. Zaczynamy `/start-session <nr>`, kończymy `/end-session`.
-- Plan sesji, kryteria akceptacji i zakres są w `docs/goals.md`. Stan prac jest w `docs/progress.md`.
-- Pełny kontekst domeny i architektury jest w `docs/context.md`. Czytaj tylko sekcje potrzebne w danej sesji.
-- Jedna sesja = jeden cel z `goals.md`. Rzeczy spoza zakresu sesji zapisuj w `docs/progress.md` jako „Na później”, nie realizuj ich.
-- Przed pisaniem kodu przedstaw plan (maks. 5 kroków) i poczekaj na akceptację.
+- Work happens in **numbered sessions**. Start with `/start-session <n>`, finish with `/end-session`.
+- Session plan, acceptance criteria and scope live in `docs/goals.md`. Current state lives in `docs/progress.md`.
+- Full domain and architecture context is in `docs/context.md`. Read only the sections the current session needs.
+- One session = one goal from `goals.md`. Anything outside the session scope goes to "Later" in `docs/progress.md`; do not implement it.
+- Before writing code, present a plan (max 5 steps) and wait for approval.
 
-## Niezmienniki architektury (nie zmieniaj bez nowego ADR w `docs/decisions.md`)
+## Architecture invariants (do not change without a new ADR in `docs/decisions.md`)
 
-1. Stos jest zamknięty: Python 3.11, PostgreSQL 16 + PostGIS 3.4, dbt-core 1.11, Neo4j 5.26 (APOC, GDS), Ollama. **Bez Airflow.**
-2. Rury, pompy i zawory to **krawędzie** (`:PIPE`, `:PUMP`, `:VALVE`); węzły to `:Node:Junction|Tank|Reservoir`.
-3. Walidacja odbywa się **w PostGIS, przed Neo4j**. Do grafu trafia tylko schemat `marts`.
-4. Każda reguła walidacji ma ID `Vxx`, poziom `ERROR`/`WARNING` i jest testem dbt. Katalog: `dbt/seeds/validation_rules.csv`.
-5. Surowe dane w schemacie `raw` są niezmieniane. Wszystkie transformacje idą przez dbt.
-6. Ładowanie do Neo4j jest idempotentne (`MERGE` po `id`) i kończy się rekonsyliacją z PostGIS.
-7. LLM **nie wykrywa i nie zmienia** danych. Opisuje wyniki walidacji i generuje Cypher tylko do odczytu.
-8. Układ docelowy EPSG:2180, tolerancje w metrach.
-9. Nowa zależność w `pyproject.toml` wymaga zgody użytkownika.
+1. The stack is fixed: Python 3.11, PostgreSQL 16 + PostGIS 3.4, dbt-core 1.11, Neo4j 5.26 (APOC, GDS), Ollama. **No Airflow.**
+2. Pipes, pumps and valves are **relationships** (`:PIPE`, `:PUMP`, `:VALVE`); nodes are `:Node:Junction|Tank|Reservoir`.
+3. Validation happens **in PostGIS, before Neo4j**. Only the `marts` schema is loaded into the graph.
+4. Every validation rule has an ID `Vxx`, a severity `ERROR`/`WARNING` and is a dbt test. Catalog: `dbt/seeds/validation_rules.csv`.
+5. Raw data in the `raw` schema is never modified. All transformations go through dbt.
+6. Loading into Neo4j is idempotent (`MERGE` on `id`) and ends with a reconciliation against PostGIS.
+7. The LLM **never detects or modifies** data. It describes validation results and generates read-only Cypher.
+8. Target CRS is EPSG:2180; tolerances are in metres.
+9. Any new dependency in `pyproject.toml` requires the user's approval.
 
-## Konwencje
+## Conventions
 
-- Kod, nazwy tabel i kolumn po angielsku; komentarze, dokumentacja i komunikaty CLI po polsku.
-- Nazwa przedmiotu w dokumentach: zawsze „HDiSED”.
-- Commity: Conventional Commits z numerem sesji, np. `feat(s04): wstrzykiwanie duplikatów węzłów`.
-- Gałąź na sesję: `session/NN-krotki-opis`, merge do `main` po `/end-session`.
+- **Everything in English**: code, identifiers, comments, docstrings, CLI messages, documentation, commit messages.
+- The course name in documents is always "HDiSED".
+- Commits: Conventional Commits with the session number, e.g. `feat(s04): inject duplicate nodes`.
+- One branch per session: `session/NN-short-description`, merged into `main` after `/end-session`.
 
-## Polecenia
+## Commands
 
 ```bash
 docker compose up -d                 # PostGIS + Neo4j
-uv sync                              # zależności Pythona
-uv run hdised doctor                 # sprawdzenie połączeń
-uv run hdised run-all --network Net3 # cały pipeline
-uv run pytest -q                     # testy
+uv sync                              # Python dependencies
+uv run hdised doctor                 # connectivity check
+uv run hdised run-all --network Net3 # full pipeline
+uv run pytest -q                     # tests
 uv run ruff check . && uv run ruff format --check .
-cd dbt && uv run dbt build           # modele + testy walidacyjne
+cd dbt && uv run dbt build           # models + validation tests
 ```
 
-## Mapa repozytorium
+## Repository map
 
-`etl/` kod Python (pakiet + CLI `hdised`) · `dbt/` modele i reguły walidacji · `cypher/` zapytania Q1–Q8 ·
-`tests/` pytest · `data/` dane wejściowe i wynikowe · `reports/` raporty walidacji · `docs/` dokumentacja i plan.
+`etl/` Python package + `hdised` CLI · `dbt/` models and validation rules · `cypher/` queries Q1–Q8 ·
+`tests/` pytest · `data/` input and output datasets · `reports/` validation reports · `docs/` documentation and plan.

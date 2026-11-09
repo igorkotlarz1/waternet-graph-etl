@@ -1,38 +1,39 @@
-# Decyzje architektoniczne (ADR)
+# Architecture decision records (ADR)
 
-> Zmiana niezmiennika z `CLAUDE.md` wymaga nowego wpisu tutaj **przed** zmianą kodu.
-> Format: kontekst, decyzja, konsekwencje. Status: przyjęta / zastąpiona przez ADR-xxx.
+> Changing an invariant from `CLAUDE.md` requires a new entry here **before** the code changes.
+> Format: context, decision, consequences. Status: accepted / superseded by ADR-xxx.
 
-### ADR-001: Rury, pompy i zawory jako krawędzie · przyjęta
-- Kontekst: artykuł Gorawskiego i Grochli modeluje infrastrukturę liniową jako krawędzie; EPANET traktuje pompy i zawory jako połączenia.
-- Decyzja: `[:PIPE]`, `[:PUMP]`, `[:VALVE]` między `:Node`.
-- Konsekwencje: proste najkrótsze ścieżki; izolacja awarii jako podgraf po `PIPE` ograniczony `VALVE`/`PUMP`.
+### ADR-001: Pipes, pumps and valves as relationships · accepted
+- Context: the Gorawski and Grochla paper models linear infrastructure as edges; EPANET treats pumps and valves as links.
+- Decision: `[:PIPE]`, `[:PUMP]`, `[:VALVE]` between `:Node` vertices.
+- Consequences: simple shortest paths; failure isolation as a subgraph over `PIPE` bounded by `VALVE`/`PUMP`.
 
-### ADR-002: Walidacja w PostGIS przed ładowaniem do grafu · przyjęta
-- Kontekst: predykaty przestrzenne są natywne w PostGIS, Neo4j przechowuje topologię.
-- Decyzja: Neo4j ładowany wyłącznie ze schematu `marts`.
-- Konsekwencje: graf zawsze przechodzi bramkę jakości; analizy grafowe nie muszą obsługiwać błędów danych.
+### ADR-002: Validation in PostGIS before loading the graph · accepted
+- Context: spatial predicates are native in PostGIS; Neo4j stores topology.
+- Decision: Neo4j is loaded only from the `marts` schema.
+- Consequences: the graph always passes the quality gate; graph analyses do not need to handle data errors.
 
-### ADR-003: Reguły walidacji jako testy dbt · przyjęta
-- Decyzja: każda reguła `Vxx` to test dbt z `store_failures`, katalog w seedzie `validation_rules.csv`.
-- Konsekwencje: dokumentacja reguł z `dbt docs`; dbt-core 1.11 w tym samym venv co pipeline.
+### ADR-003: Validation rules as dbt tests · accepted
+- Decision: every rule `Vxx` is a dbt test with `store_failures`; the catalog lives in the `validation_rules.csv` seed.
+- Consequences: rule documentation comes from `dbt docs`; dbt-core 1.11 in the same venv as the pipeline.
 
-### ADR-004: Orkiestracja przez CLI, bez Airflow · przyjęta
-- Kontekst: projekt o średniej trudności, realizacja jednoosobowa, ograniczony RAM laptopa.
-- Decyzja: CLI Typer `hdised` z poleceniem `run-all`. Airflow jako kierunek rozwoju poza zakresem.
+### ADR-004: Orchestration via CLI, no Airflow · accepted
+- Context: medium-difficulty, solo project; limited laptop RAM.
+- Decision: Typer CLI `hdised` with a `run-all` command. Airflow is a future direction, out of scope.
 
-### ADR-005: Georeferencja do EPSG:2180 · przyjęta
-- Kontekst: współrzędne EPANET są umowne.
-- Decyzja: transformacja afiniczna do PUWG 1992, parametry zapisane w `georef.json`.
-- Konsekwencje: tolerancje w metrach, podgląd w QGIS na OSM.
+### ADR-005: Georeferencing to EPSG:2180 · accepted
+- Context: EPANET coordinates are arbitrary.
+- Decision: affine transform to Poland CS92, parameters saved in `georef.json`.
+- Consequences: tolerances in metres, QGIS preview on an OSM basemap.
 
-### ADR-006: LLM tylko do opisu i odczytu · przyjęta
-- Decyzja: LLM nie wykrywa i nie naprawia danych; generuje raport z danych walidacji i Cypher tylko do odczytu.
-- Konsekwencje: brak ryzyka uszkodzenia grafu; autonaprawa poza zakresem.
+### ADR-006: LLM for description and read-only access only · accepted
+- Decision: the LLM neither detects nor repairs data; it writes a report from validation results and generates read-only Cypher.
+- Consequences: no risk of corrupting the graph; automatic repair is out of scope.
 
-### ADR-007: Środowisko WSL2 + Docker Desktop + uv · przyjęta
-- Decyzja: repozytorium w systemie plików WSL (`~/projects/waternet-graph-etl`), bazy w Docker Desktop z integracją WSL, Python przez `uv`, Ollama natywnie na Windows.
-- Konsekwencje: szybki I/O i bind mounty, identyczne ścieżki jak w Linuksie, GPU dla LLM bez konfiguracji CUDA w Dockerze.
+### ADR-007: WSL2 + Docker Desktop + uv environment · accepted
+- Decision: repository on the WSL file system (`~/projects/waternet-graph-etl`), databases in Docker Desktop with WSL integration, Python via `uv`, Ollama natively on Windows.
+- Consequences: fast I/O and bind mounts, Linux paths everywhere, GPU for the LLM without CUDA setup in Docker.
 
-### ADR-008: Język kodu i dokumentacji · przyjęta
-- Decyzja: identyfikatory w kodzie i bazach po angielsku; dokumentacja, komentarze i komunikaty CLI po polsku; nazwa przedmiotu „HDiSED”.
+### ADR-008: English only · accepted (2026-11-09)
+- Decision: everything is in English: code, identifiers, comments, CLI messages, documentation, commit messages. The course name is always "HDiSED".
+- Supersedes the earlier convention of Polish documentation.

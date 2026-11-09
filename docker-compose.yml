@@ -1,7 +1,7 @@
-# HDiSED – infrastruktura projektu: PostGIS (hurtownia + walidacja) i Neo4j (graf).
+# HDiSED – project infrastructure: PostGIS (warehouse + validation) and Neo4j (graph).
 #   docker compose up -d                   -> PostGIS + Neo4j
-#   docker compose --profile llm up -d     -> + Ollama w kontenerze z GPU
-#                                             (zalecane: Ollama natywnie na Windows, patrz README)
+#   docker compose --profile llm up -d     -> + Ollama in a GPU container
+#                                             (recommended: Ollama natively on Windows, see README)
 
 name: hdised
 

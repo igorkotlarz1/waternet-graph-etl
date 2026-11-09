@@ -1,84 +1,85 @@
-# HDiSED · ETL sieci wodociągowej do grafu
+# waternet-graph-etl
 
-Projekt 4 z przedmiotu HDiSED (Hurtownie Danych i Systemy Eksploracji Danych).
-Sieć wodociągowa z EPANET (WNTR) → walidacja topologii i geometrii w PostGIS (dbt) → graf w Neo4j → zapytania Cypher, GDS i lokalny LLM.
+Course project for **HDiSED** (Data Warehouses and Data Mining Systems), Project 4: an ETL pipeline that turns a water distribution network into a graph.
+EPANET network (WNTR) → topology and geometry validation in PostGIS (dbt) → graph in Neo4j → Cypher queries, GDS analytics and a local LLM.
 
-- Architektura: [`docs/architektura.html`](docs/architektura.html)
-- Kontekst i model danych: [`docs/context.md`](docs/context.md)
-- Cele i plan sesji: [`docs/goals.md`](docs/goals.md) · postęp: [`docs/progress.md`](docs/progress.md) · decyzje: [`docs/decisions.md`](docs/decisions.md)
+- Architecture: [`docs/architecture.html`](docs/architecture.html)
+- Context and data model: [`docs/context.md`](docs/context.md)
+- Goals and session plan: [`docs/goals.md`](docs/goals.md) · progress: [`docs/progress.md`](docs/progress.md) · decisions: [`docs/decisions.md`](docs/decisions.md)
 
-## Środowisko: Windows + WSL2
+## Environment: Windows + WSL2
 
-Projekt jest realizowany w WSL2. Repozytorium musi leżeć w systemie plików Linuksa (`~/projects/waternet-graph-etl`), nie w `/mnt/c/...`: dostęp z WSL do dysku Windows jest wielokrotnie wolniejszy, a bind mounty Dockera i podgląd zmian plików działają tam źle.
+The project runs in WSL2. The repository must live on the Linux file system (`~/projects/waternet-graph-etl`), not under `/mnt/c/...`: access from WSL to the Windows drive is many times slower, and Docker bind mounts and file watching work poorly there.
 
-### Jednorazowa konfiguracja
+### One-time setup
 
-1. **WSL2 + Ubuntu 24.04** (PowerShell jako administrator): `wsl --install -d Ubuntu-24.04`
-2. **`.wslconfig`** w `C:\Users\<login>\.wslconfig` (potem `wsl --shutdown`):
+1. **WSL2 + Ubuntu 24.04** (PowerShell as administrator): `wsl --install -d Ubuntu-24.04`
+2. **`.wslconfig`** in `C:\Users\<login>\.wslconfig` (then run `wsl --shutdown`):
    ```ini
    [wsl2]
-   memory=8GB              # laptop z 8 GB RAM: 5GB
-   networkingMode=mirrored # localhost wspólny dla Windows i WSL (Ollama, Neo4j Browser)
+   memory=8GB              # laptop with 8 GB RAM: 5GB
+   networkingMode=mirrored # shared localhost between Windows and WSL (Ollama, Neo4j Browser)
    ```
-3. **Docker Desktop**: Settings → General → *Use the WSL 2 based engine*; Resources → WSL Integration → włącz dla Ubuntu-24.04.
-4. **Narzędzia w Ubuntu**:
+3. **Docker Desktop**: Settings → General → *Use the WSL 2 based engine*; Resources → WSL Integration → enable for Ubuntu-24.04.
+4. **Tools in Ubuntu**:
    ```bash
-   sudo apt update && sudo apt install -y git make
-   curl -LsSf https://astral.sh/uv/install.sh | sh   # uv: Python i zależności
+   sudo apt update && sudo apt install -y git make gh
+   curl -LsSf https://astral.sh/uv/install.sh | sh   # uv: Python and dependencies
+   gh auth login                                     # GitHub.com → HTTPS → browser
    ```
-5. **Claude Code w WSL**: instalacja według dokumentacji, uruchamiany z katalogu repozytorium.
-6. **Ollama (tylko PC z RTX 2070)**: instalator Windows z ollama.com, potem w PowerShell `ollama pull qwen2.5-coder:7b`. Dzięki `networkingMode=mirrored` jest dostępna z WSL pod `http://localhost:11434`.
-7. **QGIS** (opcjonalnie): wersja Windows; pliki z WSL są dostępne pod `\\wsl$\Ubuntu-24.04\home\<login>\projects\waternet-graph-etl`.
+5. **Claude Code in WSL**: install per the official docs and run it from the repository root.
+6. **Ollama (PC with RTX 2070 only)**: Windows installer from ollama.com, then in PowerShell `ollama pull qwen2.5-coder:7b`. With `networkingMode=mirrored` it is reachable from WSL at `http://localhost:11434`.
+7. **QGIS** (optional): Windows build; WSL files are available at `\\wsl$\Ubuntu-24.04\home\<login>\projects\waternet-graph-etl`.
 
-### Uruchomienie
+### Running
 
 ```bash
 mkdir -p ~/projects && cd ~/projects
-git clone git@github.com:igorkotlarz1/waternet-graph-etl.git && cd waternet-graph-etl
-cp .env.example .env            # zmień hasła
+gh repo clone igorkotlarz1/waternet-graph-etl && cd waternet-graph-etl
+cp .env.example .env            # change the passwords
 docker compose up -d            # PostGIS + Neo4j
-uv sync                         # po Sesji 1
+uv sync                         # after Session 1
 uv run hdised doctor
 ```
 
-| Usługa | Adres | Login |
+| Service | Address | Login |
 |---|---|---|
-| PostGIS | `localhost:5432`, baza `hdised` | z `.env` |
-| Neo4j Browser | http://localhost:7474 | `neo4j` / hasło z `.env` |
+| PostGIS | `localhost:5432`, database `hdised` | from `.env` |
+| Neo4j Browser | http://localhost:7474 | `neo4j` / password from `.env` |
 
-Laptop z 8 GB RAM: w `.env` ustaw `NEO4J_HEAP=512M`, `NEO4J_PAGECACHE=256M`. `docker compose down -v` czyści bazy.
+Laptop with 8 GB RAM: set `NEO4J_HEAP=512M` and `NEO4J_PAGECACHE=256M` in `.env`. `docker compose down -v` wipes the databases.
 
-## Praca z Claude Code
+## Working with Claude Code
 
-Praca idzie numerowanymi sesjami z `docs/goals.md`:
+Work proceeds in numbered sessions defined in `docs/goals.md`:
 
-| Polecenie | Działanie |
+| Command | What it does |
 |---|---|
-| `/start-session 3` | wczytuje tylko kontekst sesji 3, tworzy gałąź `session/03-...`, przedstawia plan do akceptacji |
-| `/end-session` | sprawdza testy i kryteria akceptacji, aktualizuje `progress.md` i `goals.md`, commituje |
-| `/new-rule V07` | dodaje regułę walidacji według wspólnego wzorca (sesje 7–9) |
+| `/start-session 3` | loads only the context for session 3, creates branch `session/03-...`, presents a plan for approval |
+| `/end-session` | runs tests, checks acceptance criteria, updates `progress.md` and `goals.md`, commits |
+| `/new-rule V07` | adds a validation rule following the shared pattern (sessions 7–9) |
 
-Między sesjami `/clear`, żeby każda zaczynała z czystym kontekstem. Stan między sesjami przechowują `docs/progress.md` i git.
+Run `/clear` between sessions so each one starts with a clean context. State between sessions is kept in `docs/progress.md` and git.
 
-## Struktura repozytorium
+## Repository layout
 
 ```
 waternet-graph-etl/
-├── CLAUDE.md                  # zasady dla Claude Code (ładowane automatycznie)
+├── CLAUDE.md                  # rules for Claude Code (loaded automatically)
 ├── README.md
-├── docker-compose.yml         # PostGIS 16 + 3.4, Neo4j 5.26 (APOC, GDS), opcjonalnie Ollama
+├── docker-compose.yml         # PostGIS 16 + 3.4, Neo4j 5.26 (APOC, GDS), optional Ollama
 ├── .env.example
-├── pyproject.toml             # Sesja 1 (uv, Typer, ruff, pytest)
-├── Makefile                   # Sesja 1
+├── pyproject.toml             # Session 1 (uv, Typer, ruff, pytest)
+├── Makefile                   # Session 1
 ├── .claude/skills/            # start-session, end-session, new-rule
-├── docker/postgres-init/      # schematy raw, staging, validation, marts
+├── docker/postgres-init/      # raw, staging, validation, marts schemas
 ├── docs/
-│   ├── architektura.html      # dla prowadzącego
-│   ├── context.md             # domena, architektura, model danych, reguły
-│   ├── goals.md               # cele G1–G10 i plan sesji 1–16
-│   ├── progress.md            # dziennik sesji
-│   └── decisions.md           # ADR
-├── etl/                       # pakiet Python + CLI hdised
+│   ├── architecture.html      # for the course instructor
+│   ├── context.md             # domain, architecture, data model, rules
+│   ├── goals.md               # goals G1–G10 and sessions 1–16
+│   ├── progress.md            # session log
+│   └── decisions.md           # ADRs
+├── etl/                       # Python package + hdised CLI
 │   ├── cli.py · config.py
 │   ├── extract.py · georef.py · inject.py
 │   ├── load_raw.py · load_graph.py
@@ -86,8 +87,8 @@ waternet-graph-etl/
 │   └── llm/                   # client.py · report.py · text2cypher.py
 ├── dbt/
 │   ├── models/{staging,marts}/ (+ validation)
-│   ├── tests/                 # reguły V06–V16
-│   ├── macros/                # in_range, zbieranie wyników do issues
+│   ├── tests/                 # rules V06–V16
+│   ├── macros/                # in_range, collecting results into issues
 │   └── seeds/                 # validation_rules.csv
 ├── cypher/                    # q1..q8.cypher
 ├── tests/                     # pytest

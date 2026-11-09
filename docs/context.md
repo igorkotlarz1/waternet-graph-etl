@@ -1,129 +1,129 @@
-# Kontekst projektu HDiSED
+# HDiSED project context
 
-> Dokument referencyjny. Czytaj sekcje potrzebne w bieżącej sesji, nie całość.
-> Wersja wizualna architektury: `docs/architektura.html`.
+> Reference document. Read the sections the current session needs, not the whole file.
+> Visual version of the architecture: `docs/architecture.html`.
 
-## 1. Przedmiot i zadanie
+## 1. Course and assignment
 
-- Przedmiot: **HDiSED**, Hurtownie Danych i Systemy Eksploracji Danych. Projekt 4, trudność średnia, realizacja jednoosobowa.
-- Temat prowadzącego: „ETL: import danych CSV lub GIS do grafu infrastruktury liniowej”.
-- Zakres minimalny: dwa zbiory wejściowe (obiekty punktowe i połączenia liniowe), sprawdzenie topologii, wykrycie podstawowych błędów, załadowanie wyniku do bazy grafowej.
-- Rezultat: pipeline ETL, opis reguł walidacji, przykładowy zbiór wejściowy i wynikowy, zapytania pokazujące poprawność importu.
-- Rozszerzenie opcjonalne: automatyczne raportowanie błędów (duplikaty, odcięte komponenty, nieciągłości geometrii).
-- Podstawa teoretyczna: Gorawski M., Grochla K., *Graph representation of linear infrastructure in Smart City IoT systems*. Obiekty punktowe to wierzchołki, odcinki liniowe to krawędzie.
-- Termin: przed 1 stycznia 2027.
+- Course: **HDiSED**, Data Warehouses and Data Mining Systems. Project 4, medium difficulty, solo.
+- Instructor's topic: "ETL: importing CSV or GIS data into a graph of linear infrastructure".
+- Minimum scope: two input datasets (point objects and linear connections), topology checks, detection of basic data errors, loading the result into a graph database.
+- Deliverables: ETL pipeline, description of validation rules, sample input and output datasets, queries demonstrating a correct import.
+- Optional extension: automatic error reporting (duplicates, disconnected components, geometry gaps).
+- Theoretical basis: Gorawski M., Grochla K., *Graph representation of linear infrastructure in Smart City IoT systems*. Point objects are vertices, linear segments are edges.
+- Deadline: before 1 January 2027.
 
-## 2. Domena: sieć wodociągowa w EPANET
+## 2. Domain: water network in EPANET
 
-| Termin EPANET | Znaczenie | W projekcie |
+| EPANET term | Meaning | In this project |
 |---|---|---|
-| Junction | węzeł sieci, punkt poboru | `:Node:Junction` |
-| Tank | zbiornik wyrównawczy | `:Node:Tank` (źródło zasilania) |
-| Reservoir | ujęcie, zbiornik o stałym poziomie | `:Node:Reservoir` (źródło zasilania) |
-| Pipe | rura | `[:PIPE]` |
-| Pump | pompa (w EPANET to połączenie) | `[:PUMP]` |
-| Valve | zawór (w EPANET to połączenie) | `[:VALVE]` |
-| Status | OPEN / CLOSED / CV (zwrotny) | atrybut krawędzi |
+| Junction | network node, demand point | `:Node:Junction` |
+| Tank | storage tank | `:Node:Tank` (supply source) |
+| Reservoir | fixed-head source | `:Node:Reservoir` (supply source) |
+| Pipe | pipe | `[:PIPE]` |
+| Pump | pump (a link in EPANET) | `[:PUMP]` |
+| Valve | valve (a link in EPANET) | `[:VALVE]` |
+| Status | OPEN / CLOSED / CV (check valve) | relationship property |
 
-- Źródło danych: biblioteka **WNTR** (`wntr.network.WaterNetworkModel`), sieci akademickie: **Net3** (około 100 węzłów, do developmentu), większa sieć do demo (KY lub L-Town, do ustalenia).
-- Współrzędne w `.inp` są w umownym układzie lokalnym. Etap `georef` przenosi je transformacją afiniczną do **EPSG:2180** (PUWG 1992). Parametry transformacji są zapisywane w `data/output/georef.json`.
-- Brak `[VERTICES]` w `.inp` oznacza prostą linię między węzłami.
+- Data source: the **WNTR** library (`wntr.network.WaterNetworkModel`), academic networks: **Net3** (about 100 nodes, for development) and a larger network for the demo (KY or L-Town, to be decided).
+- Coordinates in `.inp` files use an arbitrary local system. The `georef` step moves them with an affine transform to **EPSG:2180** (Poland CS92). Transform parameters are stored in `data/output/georef.json`.
+- No `[VERTICES]` section in `.inp` means a straight line between nodes.
 
-## 3. Architektura
+## 3. Architecture
 
 ```
-.inp ─► extract ─► georef ─► inject ─► CSV ─► raw ─► staging ─► validation ─► bramka ─► marts ─► Neo4j ─► Cypher / GDS / LLM
-        (Python, WNTR)        (błędy +              (PostGIS + dbt)                         (loader +
-                               ground truth)                                                 rekonsyliacja)
+.inp ─► extract ─► georef ─► inject ─► CSV ─► raw ─► staging ─► validation ─► gate ─► marts ─► Neo4j ─► Cypher / GDS / LLM
+        (Python, WNTR)        (errors +              (PostGIS + dbt)                        (loader +
+                               ground truth)                                                 reconciliation)
 ```
 
-| Warstwa | Odpowiedzialność | Lokalizacja |
+| Layer | Responsibility | Location |
 |---|---|---|
-| Ekstrakcja | WNTR → DataFrame, georeferencja, zapis CSV/GeoPackage | `etl/extract.py`, `etl/georef.py` |
-| Generator błędów | wstrzykiwanie błędów, `ground_truth.csv` | `etl/inject.py` |
-| Load raw | `COPY` do schematu `raw`, kolumna `run_id` | `etl/load_raw.py` |
-| Transformacje | staging, issues, quarantine, marts | `dbt/models/` |
-| Walidacja | reguły V01–V16 jako testy dbt | `dbt/tests/`, `dbt/macros/` |
-| Raport | HTML, CSV, GeoPackage z błędami | `etl/report.py` |
-| Graf | constraints, `UNWIND`+`MERGE`, rekonsyliacja | `etl/load_graph.py` |
-| Analityka | zapytania Q1–Q8 | `cypher/` |
-| Ewaluacja | precyzja/czułość reguł vs ground truth | `etl/evaluate.py` |
-| LLM | raport niespójności, text→Cypher | `etl/llm/` |
-| Orkiestracja | CLI Typer `hdised` | `etl/cli.py` |
+| Extraction | WNTR → DataFrame, georeferencing, CSV/GeoPackage output | `etl/extract.py`, `etl/georef.py` |
+| Error injector | error injection, `ground_truth.csv` | `etl/inject.py` |
+| Raw load | `COPY` into the `raw` schema, `run_id` column | `etl/load_raw.py` |
+| Transformations | staging, issues, quarantine, marts | `dbt/models/` |
+| Validation | rules V01–V16 as dbt tests | `dbt/tests/`, `dbt/macros/` |
+| Report | HTML, CSV and GeoPackage of errors | `etl/report.py` |
+| Graph | constraints, `UNWIND`+`MERGE`, reconciliation | `etl/load_graph.py` |
+| Analytics | queries Q1–Q8 | `cypher/` |
+| Evaluation | rule precision/recall vs ground truth | `etl/evaluate.py` |
+| LLM | inconsistency report, text→Cypher | `etl/llm/` |
+| Orchestration | Typer CLI `hdised` | `etl/cli.py` |
 
-Schematy PostGIS: `raw` (dane bez zmian) → `staging` (typy, SRID, `ST_MakeValid`) → `validation` (`issues`, `quarantine`) → `marts` (`graph_nodes`, `graph_edges`).
+PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeValid`) → `validation` (`issues`, `quarantine`) → `marts` (`graph_nodes`, `graph_edges`).
 
-## 4. Model danych
+## 4. Data model
 
 ### nodes.csv
 `node_id` text PK · `node_type` JUNCTION|TANK|RESERVOIR · `elevation_m` numeric · `base_demand_lps` numeric · `geom_wkt` POINT (2180)
 
 ### edges.csv
-`edge_id` text PK · `edge_type` PIPE|PUMP|VALVE · `from_node`, `to_node` text FK · `length_m` · `diameter_mm` · `roughness` · `status` OPEN|CLOSED|CV · `valve_type` (null dla rur) · `geom_wkt` LINESTRING (2180)
+`edge_id` text PK · `edge_type` PIPE|PUMP|VALVE · `from_node`, `to_node` text FK · `length_m` · `diameter_mm` · `roughness` · `status` OPEN|CLOSED|CV · `valve_type` (null for pipes) · `geom_wkt` LINESTRING (2180)
 
-### Graf Neo4j
+### Neo4j graph
 - `(:Node:Junction|Tank|Reservoir {id, elevation_m, base_demand_lps, location: point({x, y, crs:'cartesian'}), run_id, has_warning})`
 - `[:PIPE {id, length_m, diameter_mm, roughness, status, geom_wkt, run_id, has_warning}]`, `[:PUMP {id, status, ...}]`, `[:VALVE {id, valve_type, status, ...}]`
-- Kierunek krawędzi = kierunek referencyjny z EPANET. Analizy traktują graf jako nieskierowany.
-- Constraint: `FOR (n:Node) REQUIRE n.id IS UNIQUE`; indeksy na `id` krawędzi.
+- Relationship direction = EPANET reference direction. Analyses treat the graph as undirected.
+- Constraint: `FOR (n:Node) REQUIRE n.id IS UNIQUE`; indexes on relationship `id`.
 
 ### validation.issues
 `run_id, rule_id, severity, object_type, object_id, details jsonb, geom`
 
-## 5. Katalog reguł walidacji
+## 5. Validation rule catalog
 
-| ID | Reguła | Implementacja | Ważność |
+| ID | Rule | Implementation | Severity |
 |---|---|---|---|
-| V01 | unikalne ID węzłów i krawędzi | `unique` | ERROR |
-| V02 | wymagane pola niepuste | `not_null` | ERROR |
-| V03 | typ ze słownika | `accepted_values` | ERROR |
-| V04 | wartości w zakresie (DN 20–2000 mm, długość > 0, chropowatość 50–150) | makro `in_range` | ERROR |
-| V05 | węzły końcowe istnieją | `relationships` | ERROR |
-| V06 | geometria poprawna, niepusta, typ, SRID 2180 | `ST_IsValid`, `ST_IsEmpty`, `ST_SRID` | ERROR |
-| V07 | końce rury pokrywają się z węzłami | `ST_Distance(ST_StartPoint/EndPoint)`; ≤ 0,5 m przyciągnij, > 0,5 m błąd | WARNING/ERROR |
-| V08 | długość atrybutowa vs geometryczna ±10% | `ST_Length` | WARNING |
-| V09 | brak zduplikowanych węzłów | `ST_ClusterDBSCAN(eps 0.1, minpoints 2)` | WARNING |
-| V10 | brak zdublowanych rur między tą samą parą | para nieuporządkowana + `ST_HausdorffDistance` | WARNING |
-| V11 | brak pętli własnych | `from_node = to_node` | ERROR |
-| V12 | brak węzłów izolowanych | anty-złączenie | WARNING |
-| V13 | brak rur wiszących | `ST_DWithin(ST_EndPoint, inna_rura, 1.0)` bez wspólnego węzła | WARNING |
-| V14 | przecięcia rur bez węzła | `ST_Crosses` + GiST | WARNING |
-| V15 | każda składowa ma źródło zasilania | rekurencyjne CTE składowych | ERROR |
-| V16 | rzędne bez wartości odstających | odchylenie od mediany sąsiadów > 3 MAD | WARNING |
+| V01 | unique node and edge IDs | `unique` | ERROR |
+| V02 | required fields not null | `not_null` | ERROR |
+| V03 | type from the allowed dictionary | `accepted_values` | ERROR |
+| V04 | values in range (DN 20–2000 mm, length > 0, roughness 50–150) | `in_range` macro | ERROR |
+| V05 | edge end nodes exist | `relationships` | ERROR |
+| V06 | geometry valid, non-empty, correct type, SRID 2180 | `ST_IsValid`, `ST_IsEmpty`, `ST_SRID` | ERROR |
+| V07 | pipe endpoints coincide with their nodes | `ST_Distance(ST_StartPoint/EndPoint)`; ≤ 0.5 m snap, > 0.5 m error | WARNING/ERROR |
+| V08 | attribute length vs geometric length within ±10% | `ST_Length` | WARNING |
+| V09 | no duplicate nodes at the same location | `ST_ClusterDBSCAN(eps 0.1, minpoints 2)` | WARNING |
+| V10 | no duplicate pipes between the same node pair | unordered pair + `ST_HausdorffDistance` | WARNING |
+| V11 | no self-loops | `from_node = to_node` | ERROR |
+| V12 | no isolated nodes | anti-join | WARNING |
+| V13 | no dangling pipes | `ST_DWithin(ST_EndPoint, other_pipe, 1.0)` without a shared node | WARNING |
+| V14 | pipe crossings without a node | `ST_Crosses` + GiST | WARNING |
+| V15 | every connected component has a supply source | recursive CTE for components | ERROR |
+| V16 | no elevation outliers | deviation from neighbour median > 3 MAD | WARNING |
 
-Bramka jakości: obiekt z `ERROR` → `validation.quarantine`, nie trafia do `marts`. `WARNING` → ładowany z `has_warning = true`.
+Quality gate: an object with an `ERROR` → `validation.quarantine`, not loaded into `marts`. `WARNING` → loaded with `has_warning = true`.
 
-## 6. Generator błędów
+## 6. Error injector
 
-Parametry: `--rate` (odsetek obiektów), `--seed`, `--types`. Każda zmiana → wiersz w `ground_truth.csv` (`object_type, object_id, error_type, expected_rule`).
+Parameters: `--rate` (share of objects), `--seed`, `--types`. Each change → one row in `ground_truth.csv` (`object_type, object_id, error_type, expected_rule`).
 
-| Błąd | Sposób | Reguła |
+| Error | How | Rule |
 |---|---|---|
-| duplikat węzła | kopia z nowym ID przesunięta < 0,1 m | V09 |
-| duplikat rekordu | powtórzony wiersz z tym samym ID | V01 |
-| nieciągłość geometrii | koniec rury przesunięty o 0,5–5 m | V07 |
-| rura wisząca | skrócenie rury przed węzłem | V13 |
-| odcięty fragment | usunięcie krawędzi mostowej | V15 |
-| niezgodna długość | `length_m` × 0,5 lub × 3 | V08 |
-| przecięcie bez węzła | dodana rura krzyżująca | V14 |
-| błędne atrybuty | ujemna średnica, nieznany typ, pusty `to_node` | V02–V04 |
-| błędna referencja | `to_node` do nieistniejącego węzła | V05 |
-| pętla własna | `from_node = to_node` | V11 |
+| duplicate node | copy with a new ID shifted by < 0.1 m | V09 |
+| duplicate record | repeated row with the same ID | V01 |
+| geometry gap | pipe endpoint shifted by 0.5–5 m | V07 |
+| dangling pipe | pipe shortened before the target node | V13 |
+| disconnected fragment | removal of a bridge edge | V15 |
+| length mismatch | `length_m` × 0.5 or × 3 | V08 |
+| crossing without a node | added pipe crossing an existing one | V14 |
+| invalid attributes | negative diameter, unknown type, empty `to_node` | V02–V04 |
+| broken reference | `to_node` pointing to a non-existent node | V05 |
+| self-loop | `from_node = to_node` | V11 |
 
-Ewaluacja: precyzja, czułość i F1 na regułę. Czysta sieć = test fałszywych alarmów (0 błędów ERROR).
+Evaluation: precision, recall and F1 per rule. The clean network is the false-positive test (0 ERROR findings).
 
-## 7. Zapytania demonstracyjne (Q1–Q8)
+## 7. Demonstration queries (Q1–Q8)
 
-Q1 liczności węzłów/krawędzi i suma długości · Q2 brak węzłów izolowanych · Q3 sąsiedztwo węzła · Q4 projekcja GDS `siec` (nieskierowana, waga `length_m`, domyślnie 0 dla pomp i zaworów) · Q5 Dijkstra od źródła do odbiorcy · Q6 WCC = liczba składowych z V15 · Q7 izolacja awarii (`apoc.path.subgraphNodes` po `PIPE`, zawory/pompy na granicy) · Q8 betweenness, top 10.
+Q1 node/relationship counts and total length · Q2 no isolated nodes · Q3 node neighbourhood · Q4 GDS projection `network` (undirected, weight `length_m`, default 0 for pumps and valves) · Q5 Dijkstra from source to consumer · Q6 WCC = component count from V15 · Q7 failure isolation (`apoc.path.subgraphNodes` over `PIPE`, valves/pumps on the boundary) · Q8 betweenness, top 10.
 
-## 8. Warstwa LLM
+## 8. LLM layer
 
-- Ollama + `qwen2.5-coder:7b` (około 5 GB VRAM), uruchamiana natywnie na Windows (PC z RTX 2070).
-- **Raport**: wejście to zagregowany JSON z `validation.issues`; wyjście to raport po polsku. Każda liczba i ID w tekście jest weryfikowane względem JSON.
-- **Text→Cypher**: kontekst ze schematu (`apoc.meta.schema`) + przykłady few-shot; `EXPLAIN` przed wykonaniem, sesja `READ`, blokada klauzul zapisu, automatyczny `LIMIT`, timeout. Ewaluacja: 30 pytań z zapytaniami wzorcowymi, execution accuracy.
+- Ollama + `qwen2.5-coder:7b` (about 5 GB VRAM), running natively on Windows (PC with RTX 2070).
+- **Report**: input is aggregated JSON from `validation.issues`; output is a readable report. Every number and ID in the text is checked against the JSON.
+- **Text→Cypher**: context from the schema (`apoc.meta.schema`) + few-shot examples; `EXPLAIN` before execution, `READ` session, write clauses blocked, automatic `LIMIT`, timeout. Evaluation: 30 questions with reference queries, execution accuracy.
 
-## 9. Środowisko
+## 9. Environment
 
-- Windows + **WSL2 (Ubuntu 24.04)**, repozytorium w systemie plików Linuksa (`~/projects/waternet-graph-etl`), nie w `/mnt/c`.
-- Docker Desktop z integracją WSL. Python przez `uv`. Claude Code uruchamiany w WSL.
-- Laptop: CPU, 8–16 GB RAM, tylko PostGIS + Neo4j. PC: RTX 2070 8 GB, 16 GB RAM, pełny stos z LLM.
+- Windows + **WSL2 (Ubuntu 24.04)**, repository on the Linux file system (`~/projects/waternet-graph-etl`), not under `/mnt/c`.
+- Docker Desktop with WSL integration. Python via `uv`. Claude Code runs in WSL.
+- Laptop: CPU only, 8–16 GB RAM, PostGIS + Neo4j only. PC: RTX 2070 8 GB, 16 GB RAM, full stack including the LLM.

@@ -1,21 +1,21 @@
-# Postęp prac
+# Progress
 
-> Uzupełniane przez `/end-session`. Najnowszy wpis na górze.
+> Updated by `/end-session`. Newest entry on top.
 
 ## Status
 
-| Sesja | Stan | Data |
+| Session | State | Date |
 |---|---|---|
-| 1 | do zrobienia | |
+| 1 | to do | |
 
-## Na później
+## Later
 
-- (pusto)
+- (empty)
 
-## Dziennik sesji
+## Session log
 
-### Sesja 0: przygotowanie (09.11.2026)
-- Zrobione: architektura (`docs/architektura.html`), `docker-compose.yml` przetestowany (PostGIS 16 + 3.4, Neo4j 5.26 z APOC), dokumenty `CLAUDE.md`, `docs/context.md`, `docs/goals.md`, `docs/decisions.md`, skille sesji.
-- Decyzje: ADR-001 do ADR-008.
-- Otwarte pytania: wybór dużej sieci do demo (KY czy L-Town), lokalizacja georeferencji (miasto), lista typowych błędów z praktyki.
-- Następny krok: `/start-session 1`.
+### Session 0: preparation (2026-11-09)
+- Done: architecture (`docs/architecture.html`), tested `docker-compose.yml` (PostGIS 16 + 3.4, Neo4j 5.26 with APOC), `CLAUDE.md`, `docs/context.md`, `docs/goals.md`, `docs/decisions.md`, session skills. All documentation switched to English.
+- Decisions: ADR-001 to ADR-008.
+- Open questions: larger demo network (KY or L-Town), georeferencing location (city), list of typical errors from real-world water GIS data.
+- Next step: `/start-session 1`.
