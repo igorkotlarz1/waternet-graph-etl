@@ -30,9 +30,10 @@
 - Decision: the LLM neither detects nor repairs data; it writes a report from validation results and generates read-only Cypher.
 - Consequences: no risk of corrupting the graph; automatic repair is out of scope.
 
-### ADR-007: WSL2 + Docker Desktop + uv environment · accepted
-- Decision: repository on the WSL file system (`~/projects/waternet-graph-etl`), databases in Docker Desktop with WSL integration, Python via `uv`, Ollama natively on Windows.
-- Consequences: fast I/O and bind mounts, Linux paths everywhere, GPU for the LLM without CUDA setup in Docker.
+### ADR-007: WSL2 + Docker Engine + uv environment · accepted (revised 2026-11-09)
+- Decision: repository on the WSL file system (`~/projects/waternet-graph-etl`), databases in **Docker Engine installed inside the Ubuntu WSL distro** (systemd service, Compose plugin), Python via `uv`, Ollama natively on Windows.
+- Revision: originally Docker Desktop with WSL integration; replaced because its WSL integration could not be enabled on the laptop and Docker Engine uses less memory on an 8 GB machine.
+- Consequences: fast I/O and bind mounts, Linux paths everywhere, no Docker Desktop dependency; GPU for the LLM without CUDA setup in Docker (Ollama runs on Windows).
 
 ### ADR-008: English only · accepted (2026-11-09)
 - Decision: everything is in English: code, identifiers, comments, CLI messages, documentation, commit messages. The course name is always "HDiSED".

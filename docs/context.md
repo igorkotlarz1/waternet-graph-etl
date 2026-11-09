@@ -124,6 +124,6 @@ Q1 node/relationship counts and total length · Q2 no isolated nodes · Q3 node 
 
 ## 9. Environment
 
-- Windows + **WSL2 (Ubuntu 24.04)**, repository on the Linux file system (`~/projects/waternet-graph-etl`), not under `/mnt/c`.
-- Docker Desktop with WSL integration. Python via `uv`. Claude Code runs in WSL.
+- Windows + **WSL2 (Ubuntu)**, repository on the Linux file system (`~/projects/waternet-graph-etl`), not under `/mnt/c`.
+- Docker Engine installed inside Ubuntu (no Docker Desktop, see ADR-007). Python via `uv`. Claude Code runs in WSL.
 - Laptop: CPU only, 8–16 GB RAM, PostGIS + Neo4j only. PC: RTX 2070 8 GB, 16 GB RAM, full stack including the LLM.

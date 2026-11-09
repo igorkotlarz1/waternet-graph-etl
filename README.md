@@ -13,14 +13,21 @@ The project runs in WSL2. The repository must live on the Linux file system (`~/
 
 ### One-time setup
 
-1. **WSL2 + Ubuntu 24.04** (PowerShell as administrator): `wsl --install -d Ubuntu-24.04`
+1. **WSL2 + Ubuntu** (PowerShell as administrator): `wsl --install -d Ubuntu`. Check with `wsl -l -v` that VERSION is 2.
 2. **`.wslconfig`** in `C:\Users\<login>\.wslconfig` (then run `wsl --shutdown`):
    ```ini
    [wsl2]
    memory=8GB              # laptop with 8 GB RAM: 5GB
    networkingMode=mirrored # shared localhost between Windows and WSL (Ollama, Neo4j Browser)
    ```
-3. **Docker Desktop**: Settings → General → *Use the WSL 2 based engine*; Resources → WSL Integration → enable for Ubuntu-24.04.
+3. **Docker Engine inside Ubuntu** (no Docker Desktop; quit or uninstall it so it does not take over the `docker` command):
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh        # ignore the "WSL DETECTED" warning, wait 20 s
+   sudo usermod -aG docker $USER                       # docker without sudo
+   grep -q systemd=true /etc/wsl.conf || printf '[boot]\nsystemd=true\n' | sudo tee -a /etc/wsl.conf
+   sudo systemctl enable docker                        # start with WSL
+   ```
+   Then `wsl --shutdown` in PowerShell, reopen Ubuntu and check `docker run --rm hello-world` and `docker compose version`.
 4. **Tools in Ubuntu**:
    ```bash
    sudo apt update && sudo apt install -y git make gh
@@ -29,7 +36,7 @@ The project runs in WSL2. The repository must live on the Linux file system (`~/
    ```
 5. **Claude Code in WSL**: install per the official docs and run it from the repository root.
 6. **Ollama (PC with RTX 2070 only)**: Windows installer from ollama.com, then in PowerShell `ollama pull qwen2.5-coder:7b`. With `networkingMode=mirrored` it is reachable from WSL at `http://localhost:11434`.
-7. **QGIS** (optional): Windows build; WSL files are available at `\\wsl$\Ubuntu-24.04\home\<login>\projects\waternet-graph-etl`.
+7. **QGIS** (optional): Windows build; WSL files are available at `\\wsl$\Ubuntu\home\<login>\projects\waternet-graph-etl`.
 
 ### Running
 
