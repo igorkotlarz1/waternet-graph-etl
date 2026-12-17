@@ -227,6 +227,8 @@ def inject_frames(
     types: list[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Apply error types to copies of `nodes` and `edges`; return them with ground truth."""
+    if seed < 0:
+        raise InjectError(f"--seed must be a non-negative integer, got {seed}")
     if not 0 < rate <= 1:
         raise InjectError(f"--rate must be in (0, 1], got {rate}")
     selected = parse_types(types)

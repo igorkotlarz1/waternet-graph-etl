@@ -200,6 +200,8 @@ def test_invalid_parameters(clean):
         inject_frames(nodes, edges, 1, 0.0)
     with pytest.raises(InjectError, match="rate"):
         inject_frames(nodes, edges, 1, 1.5)
+    with pytest.raises(InjectError, match="seed"):
+        inject_frames(nodes, edges, -1, 0.05)
 
 
 def test_missing_input_hints_extract(tmp_path):
