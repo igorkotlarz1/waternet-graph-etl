@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Warehouse layers created by docker/postgres-init/01-init.sh.
@@ -37,6 +37,21 @@ class Settings(BaseSettings):
 
     # Georeferencing and validation
     target_srid: int = 2180
+    # EPSG:2180 point where the centre of the network is placed (default: Poznan centre).
+    georef_origin_x: float = 358900.0
+    georef_origin_y: float = 506500.0
+    georef_rotation_deg: float = 0.0
+    # Metres per local EPANET unit; empty = fitted from pipe lengths.
+    georef_scale: float | None = Field(default=None, gt=0)
+
+    @field_validator("georef_scale", mode="before")
+    @classmethod
+    def _empty_scale_is_none(cls, value: object) -> object:
+        """`GEOREF_SCALE=` (empty) means: fit the scale from pipe lengths."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     snap_tolerance_m: float = Field(default=0.5, gt=0)
 
     @property

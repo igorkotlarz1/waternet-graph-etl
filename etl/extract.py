@@ -1,9 +1,10 @@
 """Extraction of an EPANET network (via WNTR) into `nodes.csv` and `edges.csv`.
 
-The output follows the data model in `docs/context.md` section 4. Geometry stays in the
-local EPANET coordinates (WKT without SRID); georeferencing to EPSG:2180 happens in
-Session 3. WNTR stores every quantity in SI units, which are converted to the column
-units here (diameter in mm, base demand in l/s).
+The output follows the data model in `docs/context.md` section 4. Geometry is read in the
+local EPANET coordinates and georeferenced to EPSG:2180 when `extract` gets georef options
+(the `hdised extract` command passes them by default, see `etl.georef`).
+WNTR stores every quantity in SI units, which are converted to the column units here
+(diameter in mm, base demand in l/s).
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ import wntr
 from wntr.library import model_library
 from wntr.network import WaterNetworkModel
 from wntr.network.base import Link, Node
+
+from etl.georef import GeorefResult, georeference, write_geopackage
 
 log = logging.getLogger(__name__)
 
@@ -85,6 +88,19 @@ class ExtractResult:
     edges_path: Path
     nodes: pd.DataFrame
     edges: pd.DataFrame
+    georef: GeorefResult | None = None
+    georef_path: Path | None = None
+    gpkg_path: Path | None = None
+
+
+@dataclass(frozen=True)
+class GeorefOptions:
+    """Where to place the network in EPSG:2180 (see `etl.georef`)."""
+
+    origin_x: float
+    origin_y: float
+    rotation_deg: float = 0.0
+    scale: float | None = None
 
 
 def load_network(network: str) -> tuple[str, WaterNetworkModel]:
@@ -204,11 +220,37 @@ def edges_frame(wn: WaterNetworkModel) -> pd.DataFrame:
     return df.sort_values("edge_id", kind="stable").reset_index(drop=True)
 
 
-def extract(network: str = "Net3", out_dir: Path = Path("data/raw")) -> ExtractResult:
-    """Extract `network` and write `<out_dir>/<name>/nodes.csv` and `edges.csv`."""
+def extract(
+    network: str = "Net3",
+    out_dir: Path = Path("data/raw"),
+    georef: GeorefOptions | None = None,
+    output_dir: Path = Path("data/output"),
+) -> ExtractResult:
+    """Extract `network` and write `<out_dir>/<name>/nodes.csv` and `edges.csv`.
+
+    With `georef`, geometry is transformed to EPSG:2180, `georef.json` and `network.gpkg`
+    are written to `<output_dir>/<name>/`. Without it, geometry stays in local coordinates.
+    """
     name, wn = load_network(network)
     nodes = nodes_frame(wn)
     edges = edges_frame(wn)
+
+    georef_result = georef_path = gpkg_path = None
+    if georef is not None:
+        georef_result = georeference(
+            nodes,
+            edges,
+            origin_x=georef.origin_x,
+            origin_y=georef.origin_y,
+            rotation_deg=georef.rotation_deg,
+            scale=georef.scale,
+        )
+        nodes, edges = georef_result.nodes, georef_result.edges
+        georef_path = Path(output_dir) / name / "georef.json"
+        georef_result.params.to_json(georef_path)
+        gpkg_path = write_geopackage(
+            nodes, edges, Path(output_dir) / name / "network.gpkg", georef_result.params.srid
+        )
 
     target = Path(out_dir) / name
     target.mkdir(parents=True, exist_ok=True)
@@ -217,4 +259,6 @@ def extract(network: str = "Net3", out_dir: Path = Path("data/raw")) -> ExtractR
     nodes.to_csv(nodes_path, index=False, float_format="%.6f", lineterminator="\n")
     edges.to_csv(edges_path, index=False, float_format="%.6f", lineterminator="\n")
     log.info("Extracted %s: %d nodes, %d edges -> %s", name, len(nodes), len(edges), target)
-    return ExtractResult(name, nodes_path, edges_path, nodes, edges)
+    return ExtractResult(
+        name, nodes_path, edges_path, nodes, edges, georef_result, georef_path, gpkg_path
+    )

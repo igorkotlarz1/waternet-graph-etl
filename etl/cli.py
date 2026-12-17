@@ -75,16 +75,34 @@ def doctor() -> None:
 def extract(
     network: NetworkOpt = "Net3",
     out_dir: Annotated[
-        Path, typer.Option("--out-dir", help="Output root; files go to <out-dir>/<network>/.")
+        Path, typer.Option("--out-dir", help="CSV output root; files go to <out-dir>/<network>/.")
     ] = Path("data/raw"),
+    output_dir: Annotated[
+        Path,
+        typer.Option("--output-dir", help="Root for georef.json and network.gpkg."),
+    ] = Path("data/output"),
+    georef: Annotated[
+        bool,
+        typer.Option("--georef/--no-georef", help="Georeference to EPSG:2180 (default on)."),
+    ] = True,
 ) -> None:
-    """Extract an EPANET network with WNTR into nodes.csv / edges.csv (local coordinates)."""
-    from etl.extract import ExtractError
+    """Extract an EPANET network with WNTR and georeference it into nodes.csv / edges.csv."""
+    from etl.extract import ExtractError, GeorefOptions
     from etl.extract import extract as run_extract
+    from etl.georef import LENGTH_TOLERANCE, GeorefError
 
+    options = None
+    if georef:
+        settings = get_settings()
+        options = GeorefOptions(
+            origin_x=settings.georef_origin_x,
+            origin_y=settings.georef_origin_y,
+            rotation_deg=settings.georef_rotation_deg,
+            scale=settings.georef_scale,
+        )
     try:
-        result = run_extract(network, out_dir)
-    except ExtractError as exc:
+        result = run_extract(network, out_dir, options, output_dir)
+    except (ExtractError, GeorefError) as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
@@ -95,6 +113,20 @@ def extract(
     ):
         counts = ", ".join(f"{k}={v}" for k, v in sorted(df[column].value_counts().items()))
         typer.echo(f"  {label}: {len(df)} ({counts})")
+    if result.georef is not None:
+        p, lr = result.georef.params, result.georef.lengths
+        typer.echo(
+            f"  georef: EPSG:{p.srid}, scale {p.scale:.3f} m/unit, rotation {p.rotation_deg} deg, "
+            f"centre ({p.origin_x:.0f}, {p.origin_y:.0f})"
+        )
+        typer.echo(
+            f"  lengths: {lr.outside_tolerance} of {lr.pipes} pipes differ from EPANET by more "
+            f"than {LENGTH_TOLERANCE:.0%} (max {lr.max_rel_diff:.0%}); "
+            "length_m = geometric, original in length_m_epanet"
+        )
+        typer.echo(f"  wrote {result.georef_path} and {result.gpkg_path}")
+    else:
+        typer.echo("  geometry in local EPANET coordinates (--no-georef)")
     typer.secho(f"Wrote {result.nodes_path} and {result.edges_path}", fg=typer.colors.GREEN)
 
 
