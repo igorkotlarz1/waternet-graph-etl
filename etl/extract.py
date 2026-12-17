@@ -1,7 +1,8 @@
 """Extraction of an EPANET network (via WNTR) into `nodes.csv` and `edges.csv`.
 
 The output follows the data model in `docs/context.md` section 4. Geometry is read in the
-local EPANET coordinates and, by default, georeferenced to EPSG:2180 (`etl.georef`).
+local EPANET coordinates and georeferenced to EPSG:2180 when `extract` gets georef options
+(the `hdised extract` command passes them by default, see `etl.georef`).
 WNTR stores every quantity in SI units, which are converted to the column units here
 (diameter in mm, base demand in l/s).
 """

@@ -49,3 +49,14 @@ def test_warehouse_schemas_match_init_script():
     text = script.read_text()
     for schema in WAREHOUSE_SCHEMAS:
         assert f"CREATE SCHEMA IF NOT EXISTS {schema};" in text
+
+
+@pytest.mark.parametrize("raw", ["", "  "])
+def test_empty_georef_scale_means_fitted(monkeypatch, raw):
+    monkeypatch.setenv("GEOREF_SCALE", raw)
+    assert Settings(_env_file=None).georef_scale is None
+
+
+def test_georef_scale_override(monkeypatch):
+    monkeypatch.setenv("GEOREF_SCALE", "150.5")
+    assert Settings(_env_file=None).georef_scale == 150.5

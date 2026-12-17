@@ -182,3 +182,18 @@ def test_cli_extract_georef(tmp_path):
     assert (tmp_path / "out" / "Net3" / "network.gpkg").is_file()
     edges = pd.read_csv(tmp_path / "raw" / "Net3" / "edges.csv")
     assert "length_m_epanet" in edges.columns
+
+
+def test_failed_geopackage_write_keeps_previous_file(tmp_path, square, monkeypatch):
+    nodes, edges = square
+    result = georeference(nodes, edges, *ORIGIN, scale=100.0)
+    path = write_geopackage(result.nodes, result.edges, tmp_path / "n.gpkg")
+    before = path.read_bytes()
+
+    def boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(gpd.GeoDataFrame, "to_file", boom)
+    with pytest.raises(OSError):
+        write_geopackage(result.nodes, result.edges, path)
+    assert path.read_bytes() == before

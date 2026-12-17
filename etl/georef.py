@@ -206,12 +206,14 @@ def write_geopackage(
 ) -> Path:
     """Write `nodes` and `edges` layers (EPSG:`srid`) to a GeoPackage, replacing it."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.unlink(missing_ok=True)
+    tmp = path.with_name(path.stem + ".tmp.gpkg")
+    tmp.unlink(missing_ok=True)
     for layer, df in (("nodes", nodes), ("edges", edges)):
         gdf = gpd.GeoDataFrame(
             df.drop(columns="geom_wkt"),
             geometry=gpd.GeoSeries.from_wkt(df.geom_wkt.tolist(), index=df.index),
             crs=f"EPSG:{srid}",
         )
-        gdf.to_file(path, layer=layer, driver="GPKG")
+        gdf.to_file(tmp, layer=layer, driver="GPKG")
+    tmp.replace(path)  # the previous file survives a failed write
     return path
