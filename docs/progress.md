@@ -7,13 +7,24 @@
 | Session | State | Date |
 |---|---|---|
 | 1 | done | 2026-12-17 |
-| 2 | to do | |
+| 2 | done | 2026-12-17 |
+| 3 | to do | |
 
 ## Later
 
-- (empty)
+- Net3 pipes `20`, `40`, `50` (tank connections) have roughness 199 and diameter 2514.6 mm, outside the V04 ranges (roughness 50–150, DN 20–2000 mm). Before Session 7, decide whether to widen the V04 ranges or treat them as known exceptions, otherwise clean Net3 will not reach 0 violations.
+- `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 2: Extraction from WNTR (2026-12-17)
+- Done: `etl/extract.py` (load by WNTR library name or `.inp` path, EPANET type mapping, SI to model units, CSV writer), `hdised extract --network <name|path.inp> --out-dir data/raw` with a per-type summary, 12 new pytest tests (type and status mapping, units, geometry, column completeness, counts vs `describe()`, `.inp` round trip, determinism, CLI).
+- Output on Net3: 97 nodes (92 junctions, 3 tanks, 2 reservoirs), 119 edges (117 pipes, 2 pumps, 0 valves). Valves are covered by a synthetic test network.
+- Mapping: diameter in mm, length in m, base demand in l/s, reservoir `elevation_m` = fixed head; pumps have no length, diameter or roughness; valves keep diameter and `valve_type`; status OPEN/CLOSED/CV (EPANET ACTIVE maps to OPEN, a pipe with a check valve is CV).
+- Geometry: `geom_wkt` in local EPANET coordinates without SRID (POINT, LINESTRING from start node through vertices to end node); Session 3 transforms it to EPSG:2180.
+- Dependencies: `wntr>=1.5,<2`, `pandas>=2.2` (approved), `six` (undeclared runtime import of wntr).
+- Verified: `ruff check`, `ruff format --check`, `pytest` (34 passed). No Docker needed for this session.
+- Next step: Session 3, georeferencing.
 
 ### Session 1: Project skeleton (2026-12-17)
 - Done: `pyproject.toml` (uv, Python 3.11, Typer, pydantic-settings, psycopg 3.2, neo4j driver 5.x; dev: ruff, pytest), `uv.lock`, `etl/config.py` (settings from `.env`), `etl/doctor.py` (PostgreSQL, PostGIS, warehouse schemas, Neo4j, APOC, GDS), `etl/cli.py` with `doctor` and stub commands `extract`, `inject`, `load-raw`, `transform`, `report`, `load-graph`, `queries`, `evaluate`, `run-all`, `ask` (exit code 2 until implemented), `Makefile`, 23 pytest tests (config, CLI, doctor).
