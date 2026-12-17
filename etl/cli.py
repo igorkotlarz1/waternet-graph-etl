@@ -72,9 +72,30 @@ def doctor() -> None:
 
 
 @app.command()
-def extract(network: NetworkOpt = "Net3") -> None:
-    """Extract an EPANET network with WNTR and georeference it into nodes.csv / edges.csv."""
-    _not_implemented("extract", 2)
+def extract(
+    network: NetworkOpt = "Net3",
+    out_dir: Annotated[
+        Path, typer.Option("--out-dir", help="Output root; files go to <out-dir>/<network>/.")
+    ] = Path("data/raw"),
+) -> None:
+    """Extract an EPANET network with WNTR into nodes.csv / edges.csv (local coordinates)."""
+    from etl.extract import ExtractError
+    from etl.extract import extract as run_extract
+
+    try:
+        result = run_extract(network, out_dir)
+    except ExtractError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"Network {result.network}")
+    for label, df, column in (
+        ("nodes", result.nodes, "node_type"),
+        ("edges", result.edges, "edge_type"),
+    ):
+        counts = ", ".join(f"{k}={v}" for k, v in sorted(df[column].value_counts().items()))
+        typer.echo(f"  {label}: {len(df)} ({counts})")
+    typer.secho(f"Wrote {result.nodes_path} and {result.edges_path}", fg=typer.colors.GREEN)
 
 
 @app.command()

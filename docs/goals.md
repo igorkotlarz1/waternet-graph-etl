@@ -42,9 +42,9 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: `hdised extract --network Net3` writes `data/raw/Net3/nodes.csv` and `edges.csv` in local coordinates.
 - **Scope**: `etl/extract.py`, mapping EPANET types to the model in `context.md` §4, networks bundled with WNTR or an `.inp` file from disk.
 - **Acceptance criteria**:
-  - [ ] Node and edge counts match `WaterNetworkModel.describe()`.
-  - [ ] Pumps and valves are in `edges.csv` with the correct `edge_type`.
-  - [ ] pytest tests for type mapping and column completeness.
+  - [x] Node and edge counts match `WaterNetworkModel.describe()`.
+  - [x] Pumps and valves are in `edges.csv` with the correct `edge_type`.
+  - [x] pytest tests for type mapping and column completeness.
 
 ### Session 3: Georeferencing `[Nov 9–15]` · G1
 - **Goal**: network in EPSG:2180 with WKT geometry, ready for QGIS.
