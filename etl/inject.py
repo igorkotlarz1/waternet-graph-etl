@@ -221,7 +221,10 @@ def read_network(network: str, raw_dir: Path = Path("data/raw")) -> tuple[pd.Dat
         raise InjectError(
             f"Missing {', '.join(missing)}. Run `hdised extract --network {network}` first."
         )
-    return tuple(pd.read_csv(p, dtype=ID_DTYPES, keep_default_na=True) for p in paths)
+    # Only empty fields are missing values: IDs such as "NA" or "null" stay literal strings.
+    return tuple(
+        pd.read_csv(p, dtype=ID_DTYPES, keep_default_na=False, na_values=[""]) for p in paths
+    )
 
 
 def inject_frames(
@@ -299,7 +302,7 @@ def inject(
         "rate": rate,
         "types": selected,
         "counts": {t: int((truth.error_type == t).sum()) for t in selected},
-        "source": str(Path(raw_dir) / network),
+        "source": str(Path(raw_dir) / name),
     }
     (out_dir / "params.json").write_text(json.dumps(params, indent=2) + "\n", encoding="utf-8")
     log.info("Injected %d errors into %s (seed %d) -> %s", len(truth), name, seed, out_dir)

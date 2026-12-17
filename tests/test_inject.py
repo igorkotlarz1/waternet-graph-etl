@@ -208,6 +208,22 @@ def test_inp_path_resolves_to_extracted_name(raw_dir, tmp_path):
     result = inject("some/dir/Net3.inp", 4, 0.05, None, raw_dir, tmp_path)
     assert result.network == "Net3"
     assert result.out_dir == tmp_path / "Net3" / "4"
+    params = json.loads((result.out_dir / "params.json").read_text())
+    assert params["source"] == str(raw_dir / "Net3")
+
+
+def test_na_like_ids_stay_literal(raw_dir, tmp_path):
+    src = tmp_path / "raw" / "NaNet"
+    src.mkdir(parents=True)
+    nodes = (raw_dir / "Net3" / "nodes.csv").read_text().replace("\n10,", "\nNA,", 1)
+    edges = (raw_dir / "Net3" / "edges.csv").read_text().replace(",10,", ",NA,")
+    (src / "nodes.csv").write_text(nodes)
+    (src / "edges.csv").write_text(edges)
+    n, e = read_network("NaNet", tmp_path / "raw")
+    assert "NA" in set(n.node_id) and n.node_id.notna().all()
+    assert "NA" in set(e.from_node) | set(e.to_node)
+    result = inject("NaNet", 1, 0.05, None, tmp_path / "raw", tmp_path / "out")
+    assert len(result.ground_truth) > 0
 
 
 def test_missing_input_hints_extract(tmp_path):
