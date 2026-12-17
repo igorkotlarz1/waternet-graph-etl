@@ -45,7 +45,7 @@ mkdir -p ~/projects && cd ~/projects
 gh repo clone igorkotlarz1/waternet-graph-etl && cd waternet-graph-etl
 cp .env.example .env            # change the passwords
 docker compose up -d            # PostGIS + Neo4j
-uv sync                         # after Session 1
+uv sync                         # Python dependencies
 uv run hdised doctor
 ```
 
