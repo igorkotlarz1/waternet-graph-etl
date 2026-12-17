@@ -204,6 +204,12 @@ def test_invalid_parameters(clean):
         inject_frames(nodes, edges, -1, 0.05)
 
 
+def test_inp_path_resolves_to_extracted_name(raw_dir, tmp_path):
+    result = inject("some/dir/Net3.inp", 4, 0.05, None, raw_dir, tmp_path)
+    assert result.network == "Net3"
+    assert result.out_dir == tmp_path / "Net3" / "4"
+
+
 def test_missing_input_hints_extract(tmp_path):
     with pytest.raises(InjectError, match="hdised extract --network Net9"):
         read_network("Net9", tmp_path)

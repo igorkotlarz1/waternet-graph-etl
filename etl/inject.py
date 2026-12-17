@@ -207,9 +207,14 @@ def parse_types(types: str | list[str] | None) -> list[str]:
     return [t for t in REGISTRY if t in names]  # registry order, duplicates removed
 
 
+def network_name(network: str) -> str:
+    """Name under which `hdised extract` stored a network: the file stem for `.inp` paths."""
+    return Path(network).stem if network.lower().endswith(".inp") else network
+
+
 def read_network(network: str, raw_dir: Path = Path("data/raw")) -> tuple[pd.DataFrame, ...]:
     """Read the clean extracted network; fail with a hint when it is missing."""
-    base = Path(raw_dir) / network
+    base = Path(raw_dir) / network_name(network)
     paths = (base / "nodes.csv", base / "edges.csv")
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
@@ -277,18 +282,19 @@ def inject(
     out_root: Path = Path("data/injected"),
 ) -> InjectResult:
     """Inject errors into `<raw_dir>/<network>` and write `<out_root>/<network>/<seed>/`."""
-    nodes, edges = read_network(network, raw_dir)
+    name = network_name(network)
+    nodes, edges = read_network(name, raw_dir)
     selected = parse_types(types)
     out_nodes, out_edges, truth = inject_frames(nodes, edges, seed, rate, selected)
 
-    out_dir = Path(out_root) / network / str(seed)
+    out_dir = Path(out_root) / name / str(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
     csv = {"index": False, "float_format": "%.6f", "lineterminator": "\n"}
     out_nodes.to_csv(out_dir / "nodes.csv", **csv)
     out_edges.to_csv(out_dir / "edges.csv", **csv)
     truth.to_csv(out_dir / "ground_truth.csv", **csv)
     params = {
-        "network": network,
+        "network": name,
         "seed": seed,
         "rate": rate,
         "types": selected,
@@ -296,5 +302,5 @@ def inject(
         "source": str(Path(raw_dir) / network),
     }
     (out_dir / "params.json").write_text(json.dumps(params, indent=2) + "\n", encoding="utf-8")
-    log.info("Injected %d errors into %s (seed %d) -> %s", len(truth), network, seed, out_dir)
-    return InjectResult(network, seed, out_dir, out_nodes, out_edges, truth)
+    log.info("Injected %d errors into %s (seed %d) -> %s", len(truth), name, seed, out_dir)
+    return InjectResult(name, seed, out_dir, out_nodes, out_edges, truth)
