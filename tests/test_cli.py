@@ -45,7 +45,6 @@ def test_version():
 @pytest.mark.parametrize(
     "args",
     [
-        ["inject", "--seed", "1"],
         ["load-raw"],
         ["transform"],
         ["report"],

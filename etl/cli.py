@@ -133,7 +133,9 @@ def extract(
 @app.command()
 def inject(
     network: NetworkOpt = "Net3",
-    rate: Annotated[float, typer.Option(help="Fraction of objects to corrupt.")] = 0.05,
+    rate: Annotated[
+        float, typer.Option(help="Share of objects to corrupt, per error type (0-1].")
+    ] = 0.05,
     seed: SeedOpt = 42,
     types: Annotated[
         str | None, typer.Option(help="Comma-separated error types (default: all).")
@@ -141,9 +143,32 @@ def inject(
     add_valves: Annotated[
         bool, typer.Option("--add-valves", help="Add synthetic isolation valves.")
     ] = False,
+    raw_dir: Annotated[
+        Path, typer.Option("--raw-dir", help="Root of the clean extracted networks.")
+    ] = Path("data/raw"),
+    out_dir: Annotated[
+        Path,
+        typer.Option("--out-dir", help="Output root; files go to <out-dir>/<network>/<seed>/."),
+    ] = Path("data/injected"),
 ) -> None:
-    """Inject synthetic errors and write ground_truth.csv."""
-    _not_implemented("inject", 4)
+    """Inject synthetic errors into an extracted network and write ground_truth.csv."""
+    if add_valves:
+        _not_implemented("inject --add-valves", 5)
+    from etl.inject import InjectError
+    from etl.inject import inject as run_inject
+
+    try:
+        result = run_inject(network, seed, rate, types, raw_dir, out_dir)
+    except InjectError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    truth = result.ground_truth
+    typer.echo(f"Network {result.network}, seed {result.seed}, rate {rate}")
+    for (error_type, rule), group in truth.groupby(["error_type", "expected_rule"], sort=False):
+        typer.echo(f"  {error_type:<18} {rule}  {len(group)}")
+    typer.echo(f"  total              {len(truth)}")
+    typer.secho(f"Wrote {result.out_dir}", fg=typer.colors.GREEN)
 
 
 @app.command("load-raw")
