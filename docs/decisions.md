@@ -38,3 +38,9 @@
 ### ADR-008: English only · accepted (2026-11-09)
 - Decision: everything is in English: code, identifiers, comments, CLI messages, documentation, commit messages. The course name is always "HDiSED".
 - Supersedes the earlier convention of Polish documentation.
+
+### ADR-009: Pipe length taken from the georeferenced geometry · accepted (2026-12-17)
+- Context: academic EPANET networks are drawn schematically. In Net3 the ratio of attribute length to drawn length ranges from about 80 to 310 m per unit (median 225), so after any uniform scaling 66 of 117 pipes differ from their geometry by more than 10 %, and V08 would raise warnings on clean data.
+- Decision: the georeferencing step scales the network by the median ratio, sets `length_m` of pipes to the geometric length in EPSG:2180 and keeps the original value in `length_m_epanet`.
+- Consequences: the clean dataset is internally consistent, so V08 only fires on injected length errors; hydraulic lengths differ from the original model, which is acceptable because hydraulic simulation is out of scope.
+

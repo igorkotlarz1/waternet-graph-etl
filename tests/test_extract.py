@@ -160,12 +160,16 @@ def test_malformed_inp_raises_extract_error(tmp_path):
     bad.write_text("[JUNCTIONS]\nJ1 not-a-number\n[PIPES]\nP1 J1 J9 abc\n[END]\n")
     with pytest.raises(ExtractError, match="Cannot parse INP file"):
         load_network(str(bad))
-    result = runner.invoke(cli.app, ["extract", "--network", str(bad), "--out-dir", str(tmp_path)])
+    result = runner.invoke(
+        cli.app, ["extract", "--network", str(bad), "--out-dir", str(tmp_path), "--no-georef"]
+    )
     assert result.exit_code == 1
 
 
 def test_cli_extract(tmp_path):
-    result = runner.invoke(cli.app, ["extract", "--network", "Net3", "--out-dir", str(tmp_path)])
+    result = runner.invoke(
+        cli.app, ["extract", "--network", "Net3", "--out-dir", str(tmp_path), "--no-georef"]
+    )
     assert result.exit_code == 0, result.output
     assert "PUMP=2" in result.output
     assert (tmp_path / "Net3" / "nodes.csv").is_file()
@@ -173,5 +177,7 @@ def test_cli_extract(tmp_path):
 
 
 def test_cli_extract_unknown_network(tmp_path):
-    result = runner.invoke(cli.app, ["extract", "--network", "Nope", "--out-dir", str(tmp_path)])
+    result = runner.invoke(
+        cli.app, ["extract", "--network", "Nope", "--out-dir", str(tmp_path), "--no-georef"]
+    )
     assert result.exit_code == 1

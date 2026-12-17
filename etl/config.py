@@ -37,6 +37,12 @@ class Settings(BaseSettings):
 
     # Georeferencing and validation
     target_srid: int = 2180
+    # EPSG:2180 point where the centre of the network is placed (default: Poznan centre).
+    georef_origin_x: float = 358900.0
+    georef_origin_y: float = 506500.0
+    georef_rotation_deg: float = 0.0
+    # Metres per local EPANET unit; empty = fitted from pipe lengths.
+    georef_scale: float | None = Field(default=None, gt=0)
     snap_tolerance_m: float = Field(default=0.5, gt=0)
 
     @property

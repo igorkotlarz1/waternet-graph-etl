@@ -50,8 +50,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: network in EPSG:2180 with WKT geometry, ready for QGIS.
 - **Scope**: `etl/georef.py` (affine transform: scale, rotation, offset; parameters in `data/output/georef.json`), `LINESTRING` from vertices or a straight line, GeoPackage export.
 - **Acceptance criteria**:
-  - [ ] Every pipe's endpoints coincide with its nodes (distance 0).
-  - [ ] Geometric `ST_Length` ≈ `length_m` after scaling (discrepancies reported in the log).
+  - [x] Every pipe's endpoints coincide with its nodes (distance 0).
+  - [x] Geometric `ST_Length` ≈ `length_m` after scaling (discrepancies reported in the log).
   - [ ] The GeoPackage opens in QGIS on an OSM basemap at the chosen location.
 
 ### Session 4: Error injector, part 1 `[Nov 16–22]` · G5, G7

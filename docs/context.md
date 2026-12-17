@@ -26,7 +26,7 @@
 | Status | OPEN / CLOSED / CV (check valve) | relationship property |
 
 - Data source: the **WNTR** library (`wntr.network.WaterNetworkModel`), academic networks: **Net3** (about 100 nodes, for development) and a larger network for the demo (KY or L-Town, to be decided).
-- Coordinates in `.inp` files use an arbitrary local system. The `georef` step moves them with an affine transform to **EPSG:2180** (Poland CS92). Transform parameters are stored in `data/output/georef.json`.
+- Coordinates in `.inp` files use an arbitrary local system. The `georef` step moves them with an affine transform to **EPSG:2180** (Poland CS92). Transform parameters are stored in `data/output/<network>/georef.json`, next to `network.gpkg` (layers `nodes`, `edges`). The scale is fitted as the median ratio of EPANET pipe length to drawn length; the network centre goes to `GEOREF_ORIGIN_X/Y` (default: Poznań centre). After georeferencing, `length_m` is the geometric length (ADR-009).
 - No `[VERTICES]` section in `.inp` means a straight line between nodes.
 
 ## 3. Architecture
@@ -59,7 +59,7 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 `node_id` text PK · `node_type` JUNCTION|TANK|RESERVOIR · `elevation_m` numeric · `base_demand_lps` numeric · `geom_wkt` POINT (2180)
 
 ### edges.csv
-`edge_id` text PK · `edge_type` PIPE|PUMP|VALVE · `from_node`, `to_node` text FK · `length_m` · `diameter_mm` · `roughness` · `status` OPEN|CLOSED|CV · `valve_type` (null for pipes) · `geom_wkt` LINESTRING (2180)
+`edge_id` text PK · `edge_type` PIPE|PUMP|VALVE · `from_node`, `to_node` text FK · `length_m` (geometric length of pipes, null for pumps and valves) · `length_m_epanet` (original EPANET length, pipes only) · `diameter_mm` · `roughness` · `status` OPEN|CLOSED|CV · `valve_type` (null for pipes) · `geom_wkt` LINESTRING (2180)
 
 ### Neo4j graph
 - `(:Node:Junction|Tank|Reservoir {id, elevation_m, base_demand_lps, location: point({x, y, crs:'cartesian'}), run_id, has_warning})`

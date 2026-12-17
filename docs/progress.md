@@ -8,7 +8,8 @@
 |---|---|---|
 | 1 | done | 2026-12-17 |
 | 2 | done | 2026-12-17 |
-| 3 | to do | |
+| 3 | done (QGIS check pending) | 2026-12-17 |
+| 4 | to do | |
 
 ## Later
 
@@ -16,6 +17,15 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 3: Georeferencing (2026-12-17)
+- Done: `etl/georef.py` (affine transform with uniform scale, rotation around the network centre and offset to an EPSG:2180 origin; scale fitted as the median ratio of EPANET pipe length to drawn length; coordinates rounded to mm; pipe endpoints copied verbatim from the georeferenced nodes; length discrepancy report; GeoPackage writer), `hdised extract` georeferences by default (`--no-georef` keeps local coordinates) and writes `data/output/<network>/georef.json` and `network.gpkg` (layers `nodes`, `edges`, EPSG:2180). Settings `GEOREF_ORIGIN_X/Y` (default Poznań centre 358900, 506500), `GEOREF_ROTATION_DEG`, `GEOREF_SCALE`.
+- Net3: scale 224.564 m/unit, extent about 8.3 x 7.0 km around Poznań centre; 66 of 117 pipes differ from their EPANET length by more than 10 % (schematic drawing, pipe 330 is 0.3 m long in EPANET).
+- Decisions: ADR-009 (`length_m` = geometric length, original in the new column `length_m_epanet`; `docs/context.md` §4 updated). Parameters and GeoPackage live per network in `data/output/<network>/` instead of a single `data/output/georef.json`.
+- Verified: `ruff check`, `ruff format --check`, `pytest` (47 passed): endpoints coincide with nodes (distance 0), geometric length equals `length_m`, GeoPackage layers in EPSG:2180, determinism, JSON round trip.
+- Not verified here: opening the GeoPackage in QGIS on an OSM basemap (needs a desktop; to be checked by Igor).
+- Dependencies: `geopandas>=1.0` (brings shapely, pyogrio, pyproj), approved.
+- Next step: Session 4, error injector part 1.
 
 ### Session 2: Extraction from WNTR (2026-12-17)
 - Done: `etl/extract.py` (load by WNTR library name or `.inp` path, EPANET type mapping, SI to model units, CSV writer), `hdised extract --network <name|path.inp> --out-dir data/raw` with a per-type summary, 12 new pytest tests (type and status mapping, units, geometry, column completeness, counts vs `describe()`, `.inp` round trip, determinism, CLI).
