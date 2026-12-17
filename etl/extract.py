@@ -96,7 +96,10 @@ def load_network(network: str) -> tuple[str, WaterNetworkModel]:
     if path.suffix.lower() == ".inp" or path.is_file():
         if not path.is_file():
             raise ExtractError(f"INP file not found: {path}")
-        return path.stem, wntr.network.WaterNetworkModel(str(path))
+        try:
+            return path.stem, wntr.network.WaterNetworkModel(str(path))
+        except Exception as exc:  # WNTR raises various parser errors for malformed files
+            raise ExtractError(f"Cannot parse INP file {path}: {exc}") from exc
     if network not in model_library.model_name_list:
         known = ", ".join(sorted(model_library.model_name_list))
         raise ExtractError(f"Unknown network '{network}'. WNTR library networks: {known}")

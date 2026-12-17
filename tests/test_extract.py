@@ -155,6 +155,15 @@ def test_unknown_network():
         load_network("missing.inp")
 
 
+def test_malformed_inp_raises_extract_error(tmp_path):
+    bad = tmp_path / "Bad.inp"
+    bad.write_text("[JUNCTIONS]\nJ1 not-a-number\n[PIPES]\nP1 J1 J9 abc\n[END]\n")
+    with pytest.raises(ExtractError, match="Cannot parse INP file"):
+        load_network(str(bad))
+    result = runner.invoke(cli.app, ["extract", "--network", str(bad), "--out-dir", str(tmp_path)])
+    assert result.exit_code == 1
+
+
 def test_cli_extract(tmp_path):
     result = runner.invoke(cli.app, ["extract", "--network", "Net3", "--out-dir", str(tmp_path)])
     assert result.exit_code == 0, result.output
