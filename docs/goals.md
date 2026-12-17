@@ -32,10 +32,10 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: working package and CLI skeleton, database connectivity.
 - **Scope**: `pyproject.toml` (uv, Python 3.11, ruff, pytest), `etl/` package with `config.py` (pydantic-settings, `.env`), `cli.py` (Typer) with stub commands from the architecture, `hdised doctor` command, `Makefile`.
 - **Acceptance criteria**:
-  - [ ] `docker compose up -d` brings PostGIS and Neo4j up (healthy).
-  - [ ] `uv run hdised doctor` reports: PostGIS + PostGIS version, schemas `raw/staging/validation/marts`, Neo4j + APOC + GDS.
-  - [ ] `uv run hdised --help` lists all commands from `docs/context.md` §3.
-  - [ ] `ruff` and `pytest` pass (at least one config test).
+  - [x] `docker compose up -d` brings PostGIS and Neo4j up (healthy).
+  - [x] `uv run hdised doctor` reports: PostGIS + PostGIS version, schemas `raw/staging/validation/marts`, Neo4j + APOC + GDS.
+  - [x] `uv run hdised --help` lists all commands from `docs/context.md` §3.
+  - [x] `ruff` and `pytest` pass (at least one config test).
 - **Out of scope**: ETL logic.
 
 ### Session 2: Extraction from WNTR `[Nov 9–15]` · G1
