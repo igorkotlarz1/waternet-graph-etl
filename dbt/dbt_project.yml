@@ -28,16 +28,29 @@ vars:
   v08_tolerance: 0.10   # |length_m - ST_Length| / ST_Length
   v09_eps_m: 0.1        # ST_ClusterDBSCAN radius for duplicate nodes
   v10_hausdorff_m: 1.0  # parallel pipes closer than this are duplicates
+  # Topology and domain rules (Session 9).
+  v13_tolerance_m: 1.0  # a degree-1 pipe end this close to another edge is dangling
+  v16_mad_k: 3          # elevation outlier: deviation > k * 1.4826 * MAD ...
+  v16_min_dev_m: 25     # ... and more than this many metres from the neighbour median
+  v16_min_neighbours: 2 # junction neighbours needed for a meaningful median
 
 models:
   hdised:
     staging:
       +schema: staging
       +materialized: table
+      # GiST index for the spatial joins of V09-V14 (tables are rebuilt on every run).
+      +post-hook: "create index if not exists {{ this.name }}_geom_gix on {{ this }} using gist (geom)"
+    intermediate:
+      +schema: staging
+      +materialized: table
 
 seeds:
   hdised:
     +schema: validation
+    validation_exceptions:
+      # IDs are text everywhere (raw schema), even when they look like numbers.
+      +column_types: {network: text, rule_id: text, object_id: text, related_id: text, reason: text}
 
 data_tests:
   hdised:

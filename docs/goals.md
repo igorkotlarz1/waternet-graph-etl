@@ -93,8 +93,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: topology and connectivity.
 - **Scope**: V11–V16, `int_components` model (components from a recursive CTE), GiST indexes.
 - **Acceptance criteria**:
-  - [ ] As in Session 8 for V11–V16.
-  - [ ] `dbt build` on Net3 takes < 60 s.
+  - [x] As in Session 8 for V11–V16.
+  - [x] `dbt build` on Net3 takes < 60 s.
 
 ### Session 10: Quality gate, marts and report `[Nov 23 – Dec 6]` · G2, G6
 - **Goal**: `validation.issues`, `validation.quarantine`, `marts.graph_nodes/graph_edges`, `hdised report`.

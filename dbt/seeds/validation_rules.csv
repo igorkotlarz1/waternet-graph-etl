@@ -9,9 +9,9 @@ V07,edge endpoints coincide with their nodes,"v07_endpoint_snap (1 mm-0.5 m, WAR
 V08,attribute length vs geometric length within 10 %,v08_length_mismatch: ST_Length (pipes and valves),WARNING,8
 V09,no duplicate nodes at the same location,"v09_duplicate_node: ST_ClusterDBSCAN(eps 0.1, minpoints 2), node with most edges kept",WARNING,8
 V10,no duplicate pipes between the same node pair,"v10_duplicate_pipe: unordered pair + ST_HausdorffDistance < 1 m, smaller ID kept",WARNING,8
-V11,no self-loops,from_node = to_node,ERROR,9
-V12,no isolated nodes,anti-join,WARNING,9
-V13,no dangling pipes,"ST_DWithin(ST_EndPoint, other_pipe, 1.0) without a shared node",WARNING,9
-V14,pipe crossings without a node,ST_Crosses + GiST,WARNING,9
-V15,every connected component has a supply source,recursive CTE for components,ERROR,9
-V16,no elevation outliers,deviation from neighbour median > 3 MAD,WARNING,9
+V11,no self-loops,v11_self_loop: from_node = to_node,ERROR,9
+V12,no isolated nodes,v12_isolated_node: degree 0 in int_components,WARNING,9
+V13,no dangling pipes,"v13_dangling_pipe: degree-1 end within 1 m of another edge without a shared node (ST_DWithin)",WARNING,9
+V14,pipe crossings without a node,v14_crossing_without_node: ST_Crosses + GiST; validation_exceptions seed,WARNING,9
+V15,every connected component has a supply source,v15_component_without_source: int_components (recursive CTE),ERROR,9
+V16,no elevation outliers,"v16_elevation_outlier: deviation from junction-neighbour median > max(3 MAD, 25 m), local maximum",WARNING,9

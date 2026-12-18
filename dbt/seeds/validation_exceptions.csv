@@ -1,0 +1,2 @@
+network,rule_id,object_id,related_id,reason
+Net3,V14,281,283,"Crossing drawn in the original EPANET Net3 model: pipes 281 (241-247) and 283 (239-249) pass each other without a junction; reviewed and accepted."

@@ -14,7 +14,8 @@
 | 6 | done | 2026-12-18 |
 | 7 | done | 2026-12-18 |
 | 8 | done | 2026-12-18 |
-| 9 | to do | |
+| 9 | done | 2026-12-18 |
+| 10 | to do | |
 
 ## Later
 
@@ -22,6 +23,13 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 9: Topology and domain rules V11–V16 (2026-12-18)
+- Done: model `int_components` (schema `staging`: degree, component ID from a recursive reachability CTE over undirected edges regardless of status, component size, whether it has a tank or reservoir), GiST indexes on `stg_nodes`/`stg_edges` (post-hook), seed `validation_exceptions.csv` (`network, rule_id, object_id, related_id, reason`), and singular tests `v11_self_loop`, `v12_isolated_node`, `v13_dangling_pipe`, `v14_crossing_without_node`, `v15_component_without_source`, `v16_elevation_outlier` with descriptions in `dbt/tests/schema.yml`. `hdised transform` now runs `dbt seed`, `dbt run`, `dbt test` instead of `dbt build`, because `build` skips models downstream of a failing test (V01 on staging would skip `int_components` and V12/V13/V15).
+- Decisions (brief accepted as recommended): the crossing of Net3 pipes 281 and 283 (drawn in the original model) is a reviewed exception; V16 only for junctions with a threshold of max(3 scaled MADs, 25 m); V15 reports every stranded node, connectivity is topological. Refinements found on the data: V16 needs at least 2 distinct junction neighbours (pump discharge node 10 and tank inlet node 40 have one neighbour each and differ from it by 32–38 m) and reports only local maxima (a spike also shifts its neighbours' medians).
+- Verified: `ruff check`, `ruff format --check`, `pytest` (102 passed). Clean Net3: 0 violations for V01–V16, `hdised transform` about 7 s (asserted < 60 s). Injected Net3 (seed 42): V11 exactly the 6 self-loops; V13 the 6 dangling pipes, V14 the 6 added crossing pipes, V15 all cut-off nodes of the 6 removed bridges; V12 and V15 equal an independent check of the CSV topology. Hand-made run: isolated nodes (V12, V15) and an elevation typo (V16, only the spiked junction).
+- Known overlaps for evaluation (Session 13): duplicate nodes are isolated (V12, V15); a removed bridge that strands a single node gives V12; a self-loop on a pendant pipe strands its other node (V15); a broken reference or a dangling pipe can leave a neighbouring pipe end at a degree-1 node next to the moved geometry (extra V13 on the partner edge); V14 reports both pipes of a crossing.
+- Next step: Session 10, quality gate, marts and report.
 
 ### Session 8: Geometry rules V06–V10 (2026-12-18)
 - Done: singular dbt tests in `dbt/tests/` with descriptions in `dbt/tests/schema.yml`: `v06_invalid_geometry` (unparsable, invalid, empty, wrong type, wrong SRID; reasons in `details.problems`), `v07_endpoint_snap` (WARNING, gap 1 mm–0.5 m) and `v07_endpoint_gap` (ERROR, > 0.5 m), `v08_length_mismatch` (pipes and valves, ±10 %), `v09_duplicate_node` (DBSCAN eps 0.1 m), `v10_duplicate_pipe` (same unordered node pair, Hausdorff < 1 m, different IDs). Every test returns `object_type`, `object_id`, `details` (jsonb with the measured values) and `geom`; tolerances are dbt vars. Staging parses geometry with `staging.try_geom` (created in `on-run-start`), so unparsable text gives NULL and a V06 finding instead of aborting the build; `geom` in staging is NULL unless it is in EPSG:2180 (a geometry in another CRS is reported by V06 and never reaches the spatial rules or marts); V02 now checks `geom_wkt`.
