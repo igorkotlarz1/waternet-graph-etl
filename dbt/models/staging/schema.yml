@@ -52,8 +52,8 @@ models:
           meta:
             rule_id: V02
             severity: ERROR
-  - name: geom
-    description: POINT, EPSG:2180, made valid.
+  - name: geom_wkt
+    description: Geometry text as received. Missing text is V02; text that cannot be parsed is V06.
     data_tests:
     - not_null:
         name: v02_not_null_node_geom
@@ -62,6 +62,8 @@ models:
           meta:
             rule_id: V02
             severity: ERROR
+  - name: geom
+    description: Parsed geometry in EPSG:2180, made valid; NULL when geom_wkt cannot be parsed or names another SRID (V06).
   - name: geom_is_valid
     description: Validity of the geometry as received (for V06).
 - name: stg_edges
@@ -245,8 +247,8 @@ models:
         arguments:
           min_value: '{{ var(''v04_roughness'')[0] }}'
           max_value: '{{ var(''v04_roughness'')[1] }}'
-  - name: geom
-    description: LINESTRING, EPSG:2180, made valid.
+  - name: geom_wkt
+    description: Geometry text as received. Missing text is V02; text that cannot be parsed is V06.
     data_tests:
     - not_null:
         name: v02_not_null_edge_geom
