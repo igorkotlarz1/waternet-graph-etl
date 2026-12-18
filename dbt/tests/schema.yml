@@ -39,3 +39,38 @@ data_tests:
     entered twice, which doubles its hydraulic capacity. Parallel mains on a different
     route are not reported. The pipe with the smaller ID is kept; details.kept_edge names
     it. Rows that repeat the same edge_id are V01.
+- name: v11_self_loop
+  description: >
+    V11 (ERROR). An edge whose from_node equals its to_node. A pipe cannot start and end
+    in the same node; in the graph it becomes a loop relationship that distorts path and
+    centrality queries. details gives the node and the edge type.
+- name: v12_isolated_node
+  description: >
+    V12 (WARNING). A node that no edge refers to (degree 0 in int_components). An isolated
+    node supplies or serves nothing, and is usually a leftover or a duplicate.
+- name: v13_dangling_pipe
+  description: >
+    V13 (WARNING). An edge end at a degree-1 node that lies within v13_tolerance_m (1 m) of
+    another edge not connected to that node: the pipe stops just short of the network
+    instead of joining it. Real dead ends (degree 1, far from other pipes) are not reported.
+    details lists the end, its node, the nearest edge and the distance.
+- name: v14_crossing_without_node
+  description: >
+    V14 (WARNING). Two edges cross in their interiors (ST_Crosses with a GiST bounding-box
+    filter) without a node, so either a junction is missing or the pipes pass each other.
+    Both edges are reported, each with details.crossing_edges. Crossings reviewed in the
+    validation_exceptions seed (for example Net3 pipes 281 and 283) are left out.
+- name: v15_component_without_source
+  description: >
+    V15 (ERROR). Every connected component (int_components, edges taken as undirected and
+    regardless of status) must contain a tank or a reservoir. Each node of a component
+    without one is reported, because no water can reach it. details gives the component
+    ID and size.
+- name: v16_elevation_outlier
+  description: >
+    V16 (WARNING). A junction whose elevation deviates from the median of its junction
+    neighbours by more than v16_mad_k (3) scaled MADs of all such deviations and by more
+    than v16_min_dev_m (25 m), with at least v16_min_neighbours (2) neighbours, and that
+    deviates more than each of its neighbours (local maximum). A typo in the elevation
+    distorts pressures; tanks and reservoirs are left out because their elevation_m holds
+    a water level or head.

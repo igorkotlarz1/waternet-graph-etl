@@ -1,9 +1,13 @@
-"""Run dbt (staging models and validation rules) on one raw run (Session 7).
+"""Run dbt (staging models and validation rules) on one raw run (Sessions 7-9).
 
-`dbt build` exits with an error when a rule finds violations; for the pipeline that is
-a result, not a crash. `transform` therefore separates rule failures (reported per rule,
-offending rows stored in `validation.<test name>`) from real errors (a model or test that
-could not run), which raise `TransformError`.
+dbt reports a failing rule as an error; for the pipeline that is a result, not a crash.
+`transform` therefore separates rule failures (reported per rule, offending rows stored in
+`validation.<test name>`) from real errors (a model or test that could not run), which
+raise `TransformError`.
+
+It runs `dbt seed`, `dbt run` and `dbt test` instead of `dbt build`: `build` skips every
+model downstream of a failing test, so an ERROR rule on staging (e.g. V01 duplicates) would
+skip `int_components` and with it the topology rules V12, V13 and V15.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from pathlib import Path
 from etl.config import Settings
 
 DBT_DIR = Path(__file__).resolve().parent.parent / "dbt"
+DBT_STEPS = ("seed", "run", "test")
 
 
 class TransformError(RuntimeError):
@@ -77,17 +82,20 @@ def dbt_args(command: str, run_id: int | None, dbt_dir: Path = DBT_DIR) -> list[
 
 
 def transform(settings: Settings, run_id: int | None = None) -> TransformResult:
-    """`dbt build` for `run_id` (default: the latest raw run); return the rule checks."""
+    """dbt seed, run and test for `run_id` (default: the latest raw run); return the checks."""
     from dbt.cli.main import dbtRunner
 
+    results = []
     with _pg_env(settings):
-        res = dbtRunner().invoke([*dbt_args("build", run_id), "--log-level", "none"])
-    if res.exception is not None:
-        raise TransformError(f"dbt failed to start: {res.exception}")
+        for command in DBT_STEPS:
+            res = dbtRunner().invoke([*dbt_args(command, run_id), "--log-level", "none"])
+            if res.exception is not None:
+                raise TransformError(f"dbt {command} failed to start: {res.exception}")
+            results.extend(res.result or [])
 
     checks: list[RuleCheck] = []
     errors: list[str] = []
-    for r in res.result or []:
+    for r in results:
         node = r.node
         status = str(r.status).lower().split(".")[-1]
         if node.resource_type != "test":

@@ -90,11 +90,11 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 | V09 | no duplicate nodes at the same location | `ST_ClusterDBSCAN(eps 0.1, minpoints 2)`; per cluster the node with most edges (then smallest ID) is kept, the others reported | WARNING |
 | V10 | no duplicate pipes between the same node pair | unordered pair + `ST_HausdorffDistance` < 1 m, different IDs; smaller ID kept | WARNING |
 | V11 | no self-loops | `from_node = to_node` | ERROR |
-| V12 | no isolated nodes | anti-join | WARNING |
-| V13 | no dangling pipes | `ST_DWithin(ST_EndPoint, other_pipe, 1.0)` without a shared node | WARNING |
-| V14 | pipe crossings without a node | `ST_Crosses` + GiST | WARNING |
-| V15 | every connected component has a supply source | recursive CTE for components | ERROR |
-| V16 | no elevation outliers | deviation from neighbour median > 3 MAD | WARNING |
+| V12 | no isolated nodes | degree 0 in `int_components` | WARNING |
+| V13 | no dangling pipes | end at a degree-1 node within 1 m (`ST_DWithin`) of another edge without a shared node; real dead ends are not reported | WARNING |
+| V14 | pipe crossings without a node | `ST_Crosses` + GiST; both edges reported; reviewed crossings in the `validation_exceptions` seed are skipped | WARNING |
+| V15 | every connected component has a supply source | `int_components` (recursive CTE, edges undirected, status ignored); every node of a sourceless component reported | ERROR |
+| V16 | no elevation outliers | junctions with ≥ 2 junction neighbours: deviation from the neighbour median > max(3 × 1.4826 × MAD, 25 m) and a local maximum | WARNING |
 
 Quality gate: an object with an `ERROR` → `validation.quarantine`, not loaded into `marts`. `WARNING` → loaded with `has_warning = true`.
 
