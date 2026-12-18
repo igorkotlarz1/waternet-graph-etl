@@ -4,11 +4,11 @@ V02,required fields not null,not_null,ERROR,7
 V03,type from the allowed dictionary,accepted_values_rows,ERROR,7
 V04,"values in range (DN 20-3000 mm, pipe length > 0, roughness 50-200)",in_range macro,ERROR,7
 V05,edge end nodes exist,relationships_rows,ERROR,7
-V06,"geometry valid, non-empty, correct type, SRID 2180","ST_IsValid, ST_IsEmpty, ST_SRID",ERROR,8
-V07,pipe endpoints coincide with their nodes,"ST_Distance(ST_StartPoint/EndPoint): <= 0.5 m snap, > 0.5 m error",WARNING/ERROR,8
-V08,attribute length vs geometric length within 10 %,ST_Length,WARNING,8
-V09,no duplicate nodes at the same location,"ST_ClusterDBSCAN(eps 0.1, minpoints 2)",WARNING,8
-V10,no duplicate pipes between the same node pair,unordered pair + ST_HausdorffDistance,WARNING,8
+V06,"geometry valid, non-empty, correct type, SRID 2180","v06_invalid_geometry: try_geom parse, ST_IsValid, ST_IsEmpty, GeometryType, ST_SRID",ERROR,8
+V07,edge endpoints coincide with their nodes,"v07_endpoint_snap (1 mm-0.5 m, WARNING), v07_endpoint_gap (> 0.5 m, ERROR): ST_Distance(ST_StartPoint/EndPoint)",WARNING/ERROR,8
+V08,attribute length vs geometric length within 10 %,v08_length_mismatch: ST_Length (pipes and valves),WARNING,8
+V09,no duplicate nodes at the same location,"v09_duplicate_node: ST_ClusterDBSCAN(eps 0.1, minpoints 2), node with most edges kept",WARNING,8
+V10,no duplicate pipes between the same node pair,"v10_duplicate_pipe: unordered pair + ST_HausdorffDistance < 1 m, smaller ID kept",WARNING,8
 V11,no self-loops,from_node = to_node,ERROR,9
 V12,no isolated nodes,anti-join,WARNING,9
 V13,no dangling pipes,"ST_DWithin(ST_EndPoint, other_pipe, 1.0) without a shared node",WARNING,9

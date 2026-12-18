@@ -84,11 +84,11 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 | V03 | type from the allowed dictionary | `accepted_values_rows` | ERROR |
 | V04 | values in range (DN 20–3000 mm, pipe length > 0, roughness 50–200; ranges in `dbt_project.yml` vars) | `in_range` macro | ERROR |
 | V05 | edge end nodes exist | `relationships_rows` | ERROR |
-| V06 | geometry valid, non-empty, correct type, SRID 2180 | `ST_IsValid`, `ST_IsEmpty`, `ST_SRID` | ERROR |
-| V07 | pipe endpoints coincide with their nodes | `ST_Distance(ST_StartPoint/EndPoint)`; ≤ 0.5 m snap, > 0.5 m error | WARNING/ERROR |
-| V08 | attribute length vs geometric length within ±10% | `ST_Length` | WARNING |
-| V09 | no duplicate nodes at the same location | `ST_ClusterDBSCAN(eps 0.1, minpoints 2)` | WARNING |
-| V10 | no duplicate pipes between the same node pair | unordered pair + `ST_HausdorffDistance` | WARNING |
+| V06 | geometry parses, valid, non-empty, correct type, SRID 2180 | `staging.try_geom` (NULL on unparsable text), `ST_IsValid`, `ST_IsEmpty`, `GeometryType`, `ST_SRID` | ERROR |
+| V07 | edge endpoints coincide with their nodes | `ST_Distance(ST_StartPoint/EndPoint)`; two tests: `v07_endpoint_snap` 1 mm–0.5 m (WARNING), `v07_endpoint_gap` > 0.5 m (ERROR) | WARNING/ERROR |
+| V08 | attribute length vs geometric length within ±10% (pipes and valves) | `ST_Length` | WARNING |
+| V09 | no duplicate nodes at the same location | `ST_ClusterDBSCAN(eps 0.1, minpoints 2)`; per cluster the node with most edges (then smallest ID) is kept, the others reported | WARNING |
+| V10 | no duplicate pipes between the same node pair | unordered pair + `ST_HausdorffDistance` < 1 m, different IDs; smaller ID kept | WARNING |
 | V11 | no self-loops | `from_node = to_node` | ERROR |
 | V12 | no isolated nodes | anti-join | WARNING |
 | V13 | no dangling pipes | `ST_DWithin(ST_EndPoint, other_pipe, 1.0)` without a shared node | WARNING |

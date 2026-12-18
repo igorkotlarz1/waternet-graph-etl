@@ -1,0 +1,41 @@
+# Geometry rules V06-V10 (docs/context.md section 5). Each singular test returns
+# object_type, object_id, details (jsonb with the measured values) and geom; rule ID and
+# severity are set in the test's config (meta) and catalogued in dbt/seeds/validation_rules.csv.
+version: 2
+data_tests:
+- name: v06_invalid_geometry
+  description: >
+    V06 (ERROR). The geometry text must parse, the geometry must be valid (ST_IsValid),
+    non-empty, of the expected type (POINT for nodes, LINESTRING for edges) and in
+    EPSG:2180. A broken geometry cannot be checked by any spatial rule and would put a
+    wrong object into the graph. details.problems lists unparsable, invalid, empty,
+    wrong_type and wrong_srid. Missing geometry text is V02.
+- name: v07_endpoint_snap
+  description: >
+    V07, WARNING part. An edge end point lies more than v07_min_gap_m (1 mm) but at most
+    v07_snap_m (0.5 m) from the node it connects. In a water network GIS this is a drawing
+    inaccuracy that can be snapped to the node. details gives both gaps in metres.
+- name: v07_endpoint_gap
+  description: >
+    V07, ERROR part. An edge end point lies more than v07_snap_m (0.5 m) from the node it
+    connects, so the drawn pipe does not reach that node and the geometry and topology
+    disagree. details gives both gaps in metres.
+- name: v08_length_mismatch
+  description: >
+    V08 (WARNING). For pipes and valves, length_m differs from ST_Length(geom) by more than
+    v08_tolerance (10 %). By ADR-009 the two are equal after georeferencing, so a mismatch
+    means an edited attribute or geometry; hydraulic head loss depends on the length.
+    details gives both lengths and their ratio.
+- name: v09_duplicate_node
+  description: >
+    V09 (WARNING). Nodes with different IDs within v09_eps_m (0.1 m) of each other
+    (ST_ClusterDBSCAN, minpoints 2) are one physical node entered twice, which splits the
+    network. In every cluster the node with the most connected edges (then the smallest ID)
+    is kept and the others are reported, with details.kept_node and the distance.
+- name: v10_duplicate_pipe
+  description: >
+    V10 (WARNING). Two pipes with different IDs join the same pair of nodes (either
+    direction) and their Hausdorff distance is below v10_hausdorff_m (1 m): the same pipe
+    entered twice, which doubles its hydraulic capacity. Parallel mains on a different
+    route are not reported. The pipe with the smaller ID is kept; details.kept_edge names
+    it. Rows that repeat the same edge_id are V01.

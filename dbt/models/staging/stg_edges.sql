@@ -20,7 +20,7 @@ parsed as (
         status,
         valve_type,
         geom_wkt,
-        st_setsrid(st_geomfromtext(geom_wkt), {{ var('target_srid') }}) as geom_raw
+        staging.try_geom(geom_wkt, {{ var('target_srid') }}) as geom_raw
     from source
 )
 

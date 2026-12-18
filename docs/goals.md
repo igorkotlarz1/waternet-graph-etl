@@ -86,8 +86,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 ### Session 8: Geometry rules V06–V10 `[Nov 23 – Dec 6]` · G2
 - **Goal**: geometry rules (`/new-rule` skill).
 - **Acceptance criteria**:
-  - [ ] Every rule has a dbt test, a seed entry and a description in `schema.yml`.
-  - [ ] Clean Net3: 0 violations; data with errors: matching errors detected.
+  - [x] Every rule has a dbt test, a seed entry and a description in `schema.yml`.
+  - [x] Clean Net3: 0 violations; data with errors: matching errors detected.
 
 ### Session 9: Topology and domain rules V11–V16 `[Nov 23 – Dec 6]` · G2
 - **Goal**: topology and connectivity.

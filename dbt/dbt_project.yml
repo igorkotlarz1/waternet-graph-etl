@@ -11,6 +11,9 @@ test-paths: ["tests"]
 target-path: target
 clean-targets: ["target", "dbt_packages", "logs"]
 
+on-run-start:
+  - "{{ create_try_geom() }}"
+
 vars:
   # Which raw load to validate; null = the latest run in raw.runs.
   run_id: null
@@ -19,6 +22,12 @@ vars:
   # model tank connections as oversized pipes (Net3 pipes 20, 40, 50: DN 2514.6, C 199).
   v04_diameter_mm: [20, 3000]
   v04_roughness: [50, 200]
+  # Geometry rules (Session 8); tolerances in metres (EPSG:2180) or as a ratio.
+  v07_min_gap_m: 0.001  # below this an endpoint coincides with its node (coordinates in mm)
+  v07_snap_m: 0.5       # up to this the gap is a snapping WARNING, above it an ERROR
+  v08_tolerance: 0.10   # |length_m - ST_Length| / ST_Length
+  v09_eps_m: 0.1        # ST_ClusterDBSCAN radius for duplicate nodes
+  v10_hausdorff_m: 1.0  # parallel pipes closer than this are duplicates
 
 models:
   hdised:

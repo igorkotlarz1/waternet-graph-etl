@@ -13,7 +13,8 @@
 | 5 | done | 2026-12-18 |
 | 6 | done | 2026-12-18 |
 | 7 | done | 2026-12-18 |
-| 8 | to do | |
+| 8 | done | 2026-12-18 |
+| 9 | to do | |
 
 ## Later
 
@@ -21,6 +22,13 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 8: Geometry rules V06–V10 (2026-12-18)
+- Done: singular dbt tests in `dbt/tests/` with descriptions in `dbt/tests/schema.yml`: `v06_invalid_geometry` (unparsable, invalid, empty, wrong type, wrong SRID; reasons in `details.problems`), `v07_endpoint_snap` (WARNING, gap 1 mm–0.5 m) and `v07_endpoint_gap` (ERROR, > 0.5 m), `v08_length_mismatch` (pipes and valves, ±10 %), `v09_duplicate_node` (DBSCAN eps 0.1 m), `v10_duplicate_pipe` (same unordered node pair, Hausdorff < 1 m, different IDs). Every test returns `object_type`, `object_id`, `details` (jsonb with the measured values) and `geom`; tolerances are dbt vars. Staging parses geometry with `staging.try_geom` (created in `on-run-start`), so unparsable text gives NULL and a V06 finding instead of aborting the build; V02 now checks `geom_wkt`.
+- Decisions (brief accepted as recommended): V07 split into two tests (one dbt severity per test); V09 and V10 report only the redundant object (V09 keeps the node with most edges, V10 the smaller ID), so findings match the ground truth one to one; documented overlaps are allowed.
+- Verified: `ruff check`, `ruff format --check`, `pytest` (102 passed). Clean Net3: 0 violations for V01–V10. Injected Net3 (seed 42): V07, V08, V09 find exactly the injected errors (6 each); V07 also reports the 6 self-loops (known overlap, see below). V06 and V10 are checked on a hand-made run (bad WKT, EWKT in EPSG:4326, LINESTRING node, empty point; a pipe re-entered in the opposite direction is flagged, a second pipe on another route is not).
+- Known overlap for evaluation (Session 13): a self-loop (V11) keeps its drawn geometry, so V07 fires on it too.
+- Next step: Session 9, topology and domain rules V11–V16.
 
 ### Session 7: dbt staging and rules V01–V05 (2026-12-18)
 - Done: dbt project in `dbt/` (profile from `PG_*` environment variables, custom schema names used verbatim: `staging`, `validation`), source `raw`, models `stg_nodes` and `stg_edges` (one run: `--vars '{run_id: N}'`, default the latest in `raw.runs`; numeric casts that turn non-numbers into NULL, `ST_GeomFromText` with SRID 2180, `geom_is_valid` flag and `ST_MakeValid`), seed `validation_rules.csv` (V01–V16), macros `in_range`, `unique_rows`, `accepted_values_rows`, `relationships_rows` (they return the whole offending rows, so every finding carries the object ID), 24 tests for V01–V05 named `vNN_<what>` with `rule_id` and severity in `meta` and `store_failures` into `validation`. `hdised transform [--run-id N]` runs `dbt build` and prints the violations per rule; it exits 1 only when dbt itself fails.
