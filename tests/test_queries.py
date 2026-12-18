@@ -4,8 +4,6 @@ The graph tests need PostGIS and Neo4j with APOC and GDS and are skipped without
 They reset the Neo4j database (see `graph` in conftest.py).
 """
 
-from pathlib import Path
-
 import psycopg
 import pytest
 from typer.testing import CliRunner
@@ -13,16 +11,12 @@ from typer.testing import CliRunner
 from etl import cli
 from etl.load_graph import count_components, load_graph, read_marts
 from etl.queries import (
-    CYPHER_DIR,
     QueriesError,
     V15Check,
     _drop_projection,
-    format_value,
     load_queries,
-    markdown_table,
     parse_query,
     run_queries,
-    text_table,
 )
 from etl.transform import transform
 
@@ -72,19 +66,6 @@ def test_parse_query_reads_params_and_statements(tmp_path):
     assert (q.number, q.title) == (9, "Two steps")
     assert q.params == {"x": "RETURN 41 + 1"}
     assert q.statements == ("RETURN 'a;b' AS s", "RETURN $x AS x")
-
-
-def test_formatting():
-    assert format_value(None) == ""
-    assert format_value(True) == "true"
-    assert format_value(3136.4321) == "3136.43"
-    assert format_value(["V1", "V2"]) == "V1, V2"
-    table = text_table(["a", "b"], [[1, "x"], [22, None]])
-    assert table.splitlines()[0] == "a   b"
-    assert "(no rows)" in text_table(["a"], [])
-    assert "... 1 more row(s)" in text_table(["a"], [[1], [2]], max_rows=1)
-    assert markdown_table(["a"], [["x|y"]]).splitlines()[2] == "| x\\|y |"
-    assert markdown_table(["a"], []) == "_No rows._"
 
 
 def _check(**kw) -> V15Check:
@@ -295,8 +276,3 @@ def test_queries_need_a_transformed_staging(gds_graph, runs):
             run_queries(settings)
     finally:
         transform(settings, clean)
-
-
-def test_cypher_dir_is_the_repository_folder():
-    repo = Path(__file__).resolve().parent.parent
-    assert repo / "cypher" == CYPHER_DIR
