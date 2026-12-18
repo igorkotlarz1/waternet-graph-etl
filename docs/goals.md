@@ -80,8 +80,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: dbt project, staging models, attribute rules.
 - **Scope**: `dbt/` (profile via environment variables), `stg_nodes`, `stg_edges` (types, `ST_GeomFromText`, SRID, `ST_MakeValid`), `validation_rules.csv` seed, `in_range` macro, tests V01–V05 with `store_failures`.
 - **Acceptance criteria**:
-  - [ ] `dbt build` on clean Net3: 0 violations.
-  - [ ] On data with errors, tests V01–V05 detect the injected errors.
+  - [x] `dbt build` on clean Net3: 0 violations.
+  - [x] On data with errors, tests V01–V05 detect the injected errors.
 
 ### Session 8: Geometry rules V06–V10 `[Nov 23 – Dec 6]` · G2
 - **Goal**: geometry rules (`/new-rule` skill).

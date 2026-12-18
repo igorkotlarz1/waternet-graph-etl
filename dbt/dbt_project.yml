@@ -1,0 +1,40 @@
+# HDiSED warehouse: raw (as received) -> staging (typed) -> validation (rule results) -> marts.
+name: hdised
+version: "1.0.0"
+config-version: 2
+profile: hdised
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: ["target", "dbt_packages", "logs"]
+
+vars:
+  # Which raw load to validate; null = the latest run in raw.runs.
+  run_id: null
+  target_srid: 2180
+  # V04 ranges. DN up to 3000 mm and roughness up to 200 because EPANET example networks
+  # model tank connections as oversized pipes (Net3 pipes 20, 40, 50: DN 2514.6, C 199).
+  v04_diameter_mm: [20, 3000]
+  v04_roughness: [50, 200]
+
+models:
+  hdised:
+    staging:
+      +schema: staging
+      +materialized: table
+
+seeds:
+  hdised:
+    +schema: validation
+
+data_tests:
+  hdised:
+    # Every rule stores the offending rows in validation.<test name> (ADR-003).
+    +store_failures: true
+    +schema: validation
+
+flags:
+  send_anonymous_usage_stats: false

@@ -79,11 +79,11 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 
 | ID | Rule | Implementation | Severity |
 |---|---|---|---|
-| V01 | unique node and edge IDs | `unique` | ERROR |
+| V01 | unique node and edge IDs | `unique_rows` (all copies of a duplicated ID) | ERROR |
 | V02 | required fields not null | `not_null` | ERROR |
-| V03 | type from the allowed dictionary | `accepted_values` | ERROR |
-| V04 | values in range (DN 20–2000 mm, length > 0, roughness 50–150) | `in_range` macro | ERROR |
-| V05 | edge end nodes exist | `relationships` | ERROR |
+| V03 | type from the allowed dictionary | `accepted_values_rows` | ERROR |
+| V04 | values in range (DN 20–3000 mm, pipe length > 0, roughness 50–200; ranges in `dbt_project.yml` vars) | `in_range` macro | ERROR |
+| V05 | edge end nodes exist | `relationships_rows` | ERROR |
 | V06 | geometry valid, non-empty, correct type, SRID 2180 | `ST_IsValid`, `ST_IsEmpty`, `ST_SRID` | ERROR |
 | V07 | pipe endpoints coincide with their nodes | `ST_Distance(ST_StartPoint/EndPoint)`; ≤ 0.5 m snap, > 0.5 m error | WARNING/ERROR |
 | V08 | attribute length vs geometric length within ±10% | `ST_Length` | WARNING |

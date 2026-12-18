@@ -1,0 +1,14 @@
+# Connection from the same PG_* variables as the Python pipeline (`hdised transform` exports
+# the values from .env before calling dbt).
+hdised:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PG_HOST', 'localhost') }}"
+      port: "{{ env_var('PG_PORT', '5432') | as_number }}"
+      user: "{{ env_var('PG_USER', 'hdised') }}"
+      password: "{{ env_var('PG_PASSWORD', 'hdised_dev_pass') }}"
+      dbname: "{{ env_var('PG_DB', 'hdised') }}"
+      schema: staging
+      threads: 4

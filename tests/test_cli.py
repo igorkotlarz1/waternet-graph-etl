@@ -45,7 +45,6 @@ def test_version():
 @pytest.mark.parametrize(
     "args",
     [
-        ["transform"],
         ["report"],
         ["load-graph"],
         ["queries"],
