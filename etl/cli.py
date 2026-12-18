@@ -182,12 +182,49 @@ def inject(
 
 @app.command("load-raw")
 def load_raw(
-    source: Annotated[
-        Path | None, typer.Option(help="Directory with nodes.csv and edges.csv.")
+    network: NetworkOpt = "Net3",
+    seed: Annotated[
+        int | None,
+        typer.Option("--seed", help="Load the injected dataset with this seed (default: clean)."),
     ] = None,
+    source: Annotated[
+        Path | None,
+        typer.Option(help="Directory with nodes.csv and edges.csv (overrides --network/--seed)."),
+    ] = None,
+    raw_dir: Annotated[
+        Path, typer.Option("--raw-dir", help="Root of the clean extracted networks.")
+    ] = Path("data/raw"),
+    injected_dir: Annotated[
+        Path, typer.Option("--injected-dir", help="Root of the injected datasets.")
+    ] = Path("data/injected"),
 ) -> None:
     """Load CSV files into the PostGIS `raw` schema with a new run_id."""
-    _not_implemented("load-raw", 6)
+    import psycopg
+
+    from etl.load_raw import LoadError, resolve_source
+    from etl.load_raw import load_raw as run_load
+
+    try:
+        files = resolve_source(network, seed, source, raw_dir, injected_dir)
+        with psycopg.connect(get_settings().pg_conninfo, autocommit=True) as conn:
+            result = run_load(conn, files)
+    except LoadError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except psycopg.OperationalError as exc:
+        typer.secho(
+            f"Cannot connect to PostGIS ({str(exc).splitlines()[0]}). "
+            "Start it with `docker compose up -d` and check `hdised doctor`.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+
+    seed_txt = "clean" if files.seed is None else f"seed {files.seed}"
+    typer.echo(f"Network {files.network} ({seed_txt}) from {files.directory}")
+    for table, rows in result.rows.items():
+        typer.echo(f"  raw.{table:<6} {rows} rows  sha256 {result.sha256[table][:12]}")
+    typer.secho(f"Loaded as run_id {result.run_id}", fg=typer.colors.GREEN)
 
 
 @app.command()
