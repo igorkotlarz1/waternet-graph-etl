@@ -67,10 +67,14 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 - `raw.nodes`, `raw.edges`: `run_id` FK, `line_no` (data row number in the CSV) and the CSV columns above, **all as text**, no keys. The raw layer accepts every row as received (duplicate IDs, unknown types, empty fields arrive as NULL); casting, geometry and validation happen in dbt `staging`. Runs are only appended, never updated.
 
 
-- `(:Node:Junction|Tank|Reservoir {id, elevation_m, base_demand_lps, location: point({x, y, crs:'cartesian'}), run_id, has_warning})`
-- `[:PIPE {id, length_m, diameter_mm, roughness, status, geom_wkt, run_id, has_warning}]`, `[:PUMP {id, status, ...}]`, `[:VALVE {id, valve_type, status, ...}]`
-- Relationship direction = EPANET reference direction. Analyses treat the graph as undirected.
-- Constraint: `FOR (n:Node) REQUIRE n.id IS UNIQUE`; indexes on relationship `id`.
+### Neo4j graph (`hdised load-graph`)
+Built by `etl/load_graph.py` from `marts` only (plain Cypher, no APOC or GDS):
+- `(:Node:Junction|Tank|Reservoir {id, node_type, elevation_m, base_demand_lps, x, y, location: point({x, y, srid: 7203}), has_warning, warning_rules, run_id, network})`. `location` is a cartesian point in EPSG:2180 metres.
+- `[:PIPE|PUMP|VALVE {id, length_m, diameter_mm, roughness, status, valve_type, has_warning, warning_rules, geom_wkt, run_id, network}]`. Properties that are NULL in marts are absent.
+- Relationship direction = EPANET reference direction (`from_node` → `to_node`). Analyses treat the graph as undirected.
+- Constraints: `Node.id` unique, and `id` unique per relationship type (`PIPE`, `PUMP`, `VALVE`).
+- Load steps: constraints; delete relationships of another run or whose (type, id, ends) is no longer in marts; `UNWIND` + `MERGE (n:Node {id})` in batches of 1000 (`--batch-size`), setting the type label and removing the other type labels; `UNWIND` + `MERGE (a)-[:TYPE {id}]->(b)`; `DETACH DELETE` of nodes of another run or no longer in marts. Running it twice yields the same graph.
+- Reconciliation after every load: node counts per label and in total, relationship counts and the `length_m` sum per type (tolerance 1 mm), and the number of connected components (the same union-find on marts and on the graph read back from Neo4j). Any mismatch prints the table and exits with code 1. `--run-id N` refuses to load if marts holds another run.
 
 ### validation.issues, validation.quarantine, marts (quality gate)
 Built by `hdised transform` after the rule tests (dbt models tagged `gate`, `dbt/models/validation/`, `dbt/models/marts/`):
