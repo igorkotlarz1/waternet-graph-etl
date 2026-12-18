@@ -100,8 +100,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: `validation.issues`, `validation.quarantine`, `marts.graph_nodes/graph_edges`, `hdised report`.
 - **Scope**: model combining test results into `issues`, gate logic, `etl/report.py` (HTML via Jinja2, CSV, GeoPackage).
 - **Acceptance criteria**:
-  - [ ] Objects with an ERROR do not appear in `marts`.
-  - [ ] The HTML report has a per-rule summary and an object list; the GeoPackage opens in QGIS.
+  - [x] Objects with an ERROR do not appear in `marts`.
+  - [x] The HTML report has a per-rule summary and an object list; the GeoPackage opens in QGIS (layers, CRS and counts checked with pyogrio; opening in QGIS left to Igor).
 
 ### Session 11: Neo4j load `[Dec 7–13]` · G3
 - **Goal**: `hdised load-graph` with reconciliation.

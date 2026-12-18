@@ -1,4 +1,4 @@
-"""Run dbt (staging models and validation rules) on one raw run (Sessions 7-9).
+"""Run dbt (staging, validation rules, quality gate, marts) on one raw run (Sessions 7-10).
 
 dbt reports a failing rule as an error; for the pipeline that is a result, not a crash.
 `transform` therefore separates rule failures (reported per rule, offending rows stored in
@@ -8,6 +8,12 @@ raise `TransformError`.
 It runs `dbt seed`, `dbt run` and `dbt test` instead of `dbt build`: `build` skips every
 model downstream of a failing test, so an ERROR rule on staging (e.g. V01 duplicates) would
 skip `int_components` and with it the topology rules V12, V13 and V15.
+
+The quality gate (Session 10: `validation.issues`, `validation.quarantine`, `marts.*`,
+all tagged `gate`) reads the tables that `dbt test` stores, so it is built in a second
+pass after the rule tests, followed by its own tests. Those gate tests assert that the
+gate worked (unique IDs, edges point at loaded nodes); a failing gate test is a bug, so it
+raises `TransformError` like a model that cannot run.
 """
 
 from __future__ import annotations
@@ -21,7 +27,15 @@ from pathlib import Path
 from etl.config import Settings
 
 DBT_DIR = Path(__file__).resolve().parent.parent / "dbt"
-DBT_STEPS = ("seed", "run", "test")
+GATE = "tag:gate"
+# (command, extra selection arguments)
+DBT_STEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("seed", ()),
+    ("run", ("--exclude", GATE)),
+    ("test", ("--exclude", GATE)),
+    ("run", ("--select", GATE)),
+    ("test", ("--select", GATE)),
+)
 
 
 class TransformError(RuntimeError):
@@ -40,9 +54,23 @@ class RuleCheck:
 
 
 @dataclass(frozen=True)
+class GateSummary:
+    """Object counts of the selected run before and after the quality gate."""
+
+    run_id: int
+    network: str
+    staging: dict[str, int]  # node / edge -> rows in staging
+    quarantined: dict[str, int]  # node / edge -> objects held back
+    cascaded: int  # edges held back only because an end node is quarantined
+    marts: dict[str, int]  # node / edge -> rows in marts
+    warned: dict[str, int]  # node / edge -> rows in marts with has_warning
+
+
+@dataclass(frozen=True)
 class TransformResult:
     run_id: int | None
     checks: list[RuleCheck]
+    gate: GateSummary | None = None
 
     def violations(self) -> dict[str, int]:
         """Offending rows per rule ID, including rules with 0."""
@@ -87,8 +115,9 @@ def transform(settings: Settings, run_id: int | None = None) -> TransformResult:
 
     results = []
     with _pg_env(settings):
-        for command in DBT_STEPS:
-            res = dbtRunner().invoke([*dbt_args(command, run_id), "--log-level", "none"])
+        for command, selection in DBT_STEPS:
+            args = [*dbt_args(command, run_id), *selection, "--log-level", "none"]
+            res = dbtRunner().invoke(args)
             if res.exception is not None:
                 raise TransformError(f"dbt {command} failed to start: {res.exception}")
             results.extend(res.result or [])
@@ -106,6 +135,11 @@ def transform(settings: Settings, run_id: int | None = None) -> TransformResult:
             errors.append(f"{node.name}: {r.message}")
             continue
         meta = node.config.meta or {}
+        if not meta.get("rule_id"):
+            # A gate test: any failure means the gate let a bad object through.
+            if status != "pass":
+                errors.append(f"{node.name}: gate check {status} ({r.failures} rows)")
+            continue
         checks.append(
             RuleCheck(
                 name=node.name,
@@ -117,4 +151,42 @@ def transform(settings: Settings, run_id: int | None = None) -> TransformResult:
         )
     if errors:
         raise TransformError("dbt errors:\n  " + "\n  ".join(errors))
-    return TransformResult(run_id, sorted(checks, key=lambda c: c.name))
+    gate = gate_summary(settings)
+    return TransformResult(run_id, sorted(checks, key=lambda c: c.name), gate)
+
+
+GATE_SQL = """
+select
+    coalesce((select min(run_id) from staging.stg_nodes),
+             (select min(run_id) from staging.stg_edges)),
+    (select count(*) from staging.stg_nodes),
+    (select count(*) from staging.stg_edges),
+    (select count(*) from validation.quarantine where object_type = 'node'),
+    (select count(*) from validation.quarantine where object_type = 'edge'),
+    (select count(*) from validation.quarantine where reason = 'endpoint_quarantined'),
+    (select count(*) from marts.graph_nodes),
+    (select count(*) from marts.graph_edges),
+    (select count(*) from marts.graph_nodes where has_warning),
+    (select count(*) from marts.graph_edges where has_warning)
+"""
+
+
+def gate_summary(settings: Settings) -> GateSummary:
+    """Counts of the run that the last `transform` built (staging, quarantine, marts)."""
+    import psycopg
+
+    with psycopg.connect(settings.pg_conninfo) as conn:
+        row = conn.execute(GATE_SQL).fetchone()
+        run_id = row[0]
+        network = conn.execute(
+            "select network from raw.runs where run_id = %s", (run_id,)
+        ).fetchone()
+    return GateSummary(
+        run_id=int(run_id) if run_id is not None else 0,
+        network=network[0] if network else "?",
+        staging={"node": row[1], "edge": row[2]},
+        quarantined={"node": row[3], "edge": row[4]},
+        cascaded=row[5],
+        marts={"node": row[6], "edge": row[7]},
+        warned={"node": row[8], "edge": row[9]},
+    )

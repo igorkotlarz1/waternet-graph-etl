@@ -234,7 +234,7 @@ def transform(
         typer.Option("--run-id", help="Raw run to validate (default: the latest load)."),
     ] = None,
 ) -> None:
-    """Run dbt: staging models and validation rules; print violations per rule."""
+    """Run dbt: staging, validation rules, quality gate and marts; print the results."""
     from etl.transform import TransformError
     from etl.transform import transform as run_transform
 
@@ -254,12 +254,54 @@ def transform(
         typer.echo(f"    {check.name}: {check.failures} -> validation.{check.name}")
     total = sum(c.failures for c in result.checks)
     typer.secho(f"Total violations: {total}", fg=typer.colors.RED if total else typer.colors.GREEN)
+    gate = result.gate
+    if gate is not None:
+        typer.echo(f"Quality gate (run {gate.run_id}, {gate.network}):")
+        for kind in ("node", "edge"):
+            typer.echo(
+                f"  {kind}s: {gate.staging[kind]} in staging, {gate.quarantined[kind]} "
+                f"quarantined, {gate.marts[kind]} in marts ({gate.warned[kind]} with warnings)"
+            )
+        if gate.cascaded:
+            typer.echo(f"  {gate.cascaded} edge(s) held back because an end node is quarantined")
 
 
 @app.command()
-def report() -> None:
+def report(
+    run_id: Annotated[
+        int | None,
+        typer.Option(
+            "--run-id", help="Expected run (default: the run built by the last transform)."
+        ),
+    ] = None,
+    out_dir: Annotated[
+        Path, typer.Option("--out-dir", help="Root directory of the reports.")
+    ] = Path("reports"),
+) -> None:
     """Write the validation error report (HTML, CSV, GeoPackage)."""
-    _not_implemented("report", 10)
+    import psycopg
+
+    from etl.report import ReportError, write_report
+
+    try:
+        result = write_report(get_settings(), out_dir, run_id)
+    except ReportError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except psycopg.OperationalError as exc:
+        typer.secho(
+            f"Cannot connect to PostGIS ({str(exc).splitlines()[0]}).",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+    data = result.data
+    typer.echo(
+        f"Report for run {data.gate.run_id} ({data.gate.network}): "
+        f"{data.total_findings} finding(s), {len(data.quarantine)} quarantined object(s)"
+    )
+    for kind, path in result.files.items():
+        typer.echo(f"  {kind:<4} {path}")
 
 
 @app.command("load-graph")

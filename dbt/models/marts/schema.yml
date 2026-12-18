@@ -1,0 +1,49 @@
+# Quality gate (Session 10). The models are tagged `gate` and built after `dbt test` has
+# stored the rule findings (etl/transform.py). The tests below are not validation rules:
+# they assert that the gate worked, so a failure is a bug in the pipeline.
+version: 2
+models:
+- name: graph_nodes
+  description: Nodes that passed the quality gate; loaded into Neo4j as (:Node:<label>).
+  columns:
+  - name: node_id
+    data_tests:
+    - unique: {name: gate_graph_nodes_unique_id, config: {tags: ['gate']}}
+    - not_null: {name: gate_graph_nodes_not_null_id, config: {tags: ['gate']}}
+  - name: label
+    data_tests:
+    - accepted_values:
+        name: gate_graph_nodes_label
+        config: {tags: ['gate']}
+        arguments: {values: ['Junction', 'Tank', 'Reservoir']}
+  - name: geom
+    data_tests:
+    - not_null: {name: gate_graph_nodes_not_null_geom, config: {tags: ['gate']}}
+- name: graph_edges
+  description: Edges that passed the quality gate; loaded into Neo4j as [:PIPE|PUMP|VALVE].
+  columns:
+  - name: edge_id
+    data_tests:
+    - unique: {name: gate_graph_edges_unique_id, config: {tags: ['gate']}}
+    - not_null: {name: gate_graph_edges_not_null_id, config: {tags: ['gate']}}
+  - name: edge_type
+    data_tests:
+    - accepted_values:
+        name: gate_graph_edges_type
+        config: {tags: ['gate']}
+        arguments: {values: ['PIPE', 'PUMP', 'VALVE']}
+  - name: from_node
+    data_tests:
+    - relationships:
+        name: gate_graph_edges_from_node
+        config: {tags: ['gate']}
+        arguments: {to: "ref('graph_nodes')", field: node_id}
+  - name: to_node
+    data_tests:
+    - relationships:
+        name: gate_graph_edges_to_node
+        config: {tags: ['gate']}
+        arguments: {to: "ref('graph_nodes')", field: node_id}
+  - name: geom
+    data_tests:
+    - not_null: {name: gate_graph_edges_not_null_geom, config: {tags: ['gate']}}

@@ -15,7 +15,8 @@
 | 7 | done | 2026-12-18 |
 | 8 | done | 2026-12-18 |
 | 9 | done | 2026-12-18 |
-| 10 | to do | |
+| 10 | done (QGIS check pending) | 2026-12-18 |
+| 11 | to do | |
 
 ## Later
 
@@ -23,6 +24,15 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 10: Quality gate, marts and report (2026-12-18)
+- Done: dbt models tagged `gate`: `validation.issues` (unions the `store_failures` table of every test with `meta.rule_id`, found by walking dbt's graph at compile time; row tests V01–V05 normalised to object ID, CSV line and column/value), `validation.quarantine` (ERROR objects plus edges whose end node is quarantined or missing, reason `endpoint_quarantined`), `marts.graph_nodes` / `marts.graph_edges` (staging minus quarantine, `has_warning`, `warning_rules`, Neo4j label, x/y, GiST index) and gate tests (unique/non-null IDs and geometry, dictionary values, mart edges point at mart nodes, one quarantine row per object). `hdised transform` now runs `seed`, `run --exclude tag:gate`, `test --exclude tag:gate`, `run --select tag:gate`, `test --select tag:gate`; a failing gate test is a `TransformError`, and the CLI prints a gate summary. `hdised report [--run-id N] [--out-dir reports]` (`etl/report.py`, Jinja2 template `etl/templates/report.html.j2`) writes `report.html`, `issues.csv` and `issues.gpkg` to `reports/<network>/run_<id>/`; it refuses a run other than the one the warehouse holds.
+- Decisions (brief accepted as recommended): edges of quarantined nodes are quarantined too (cascade); `jinja2>=3.1` added to `pyproject.toml` (already installed with dbt-core); all copies of a duplicated ID are quarantined, objects without an ID never reach marts.
+- Results: clean Net3 passes unchanged (97 nodes, 119 edges in marts, 0 issues). Injected Net3 (seed 42, valves 0.2): 105 findings; 17 nodes and 35 edges quarantined (5 by the cascade), 115 nodes and 107 edges in marts, 28 edges with warnings. No node with a WARNING reaches marts here because every warned node (V09, V12) is also stranded (V15).
+- Verified: `ruff check`, `ruff format --check`, `pytest` (112 passed) including PostGIS tests: no ERROR object in marts, staging = marts + quarantine per ID, mart edges only between mart nodes, issue counts equal the rule counts, warnings flagged with their rules, report HTML/CSV/GeoPackage read back (four layers, EPSG:2180, counts). Shared PostGIS fixtures moved to `tests/conftest.py`.
+- Not verified here: opening `issues.gpkg` in QGIS on an OSM basemap (needs a desktop).
+- Known limitation: a wrong-type geometry (V06, e.g. a node drawn as a line) is listed in `issues.csv` but left out of the GeoPackage layer, which holds one geometry type.
+- Next step: Session 11, Neo4j load with reconciliation.
 
 ### Session 9: Topology and domain rules V11–V16 (2026-12-18)
 - Done: model `int_components` (schema `staging`: degree, component ID from a recursive reachability CTE over undirected edges regardless of status, component size, whether it has a tank or reservoir), GiST indexes on `stg_nodes`/`stg_edges` (post-hook), seed `validation_exceptions.csv` (`network, rule_id, object_id, related_id, reason`), and singular tests `v11_self_loop`, `v12_isolated_node`, `v13_dangling_pipe`, `v14_crossing_without_node`, `v15_component_without_source`, `v16_elevation_outlier` with descriptions in `dbt/tests/schema.yml`. `hdised transform` now runs `dbt seed`, `dbt run`, `dbt test` instead of `dbt build`, because `build` skips models downstream of a failing test (V01 on staging would skip `int_components` and V12/V13/V15).
