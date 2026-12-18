@@ -334,12 +334,14 @@ def test_broken_reference_breaks_v05(injected):
 
 
 def test_ground_truth_survives_csv_round_trip(raw_dir, tmp_path):
-    result = inject("Net3", 8, 0.05, None, raw_dir, tmp_path)
+    result = inject("Net3", 5, 0.3, "invalid_attributes", raw_dir, tmp_path)
     edges = pd.read_csv(result.out_dir / "edges.csv", dtype=str, keep_default_na=False)
     truth = result.ground_truth
-    empty = truth[(truth.error_type == "invalid_attributes") & (truth.expected_rule == "V02")]
+    empty = truth[truth.expected_rule == "V02"]
+    assert len(empty) > 0
     for edge_id in empty.object_id:
-        assert (edges.loc[edges.edge_id == edge_id, "to_node"] == "").all()
+        rows = edges.loc[edges.edge_id == edge_id, "to_node"]
+        assert rows.tolist() == [""], edge_id  # the edge is written once, with no to_node
 
 
 def test_add_valves_keeps_a_clean_connected_network(clean):
