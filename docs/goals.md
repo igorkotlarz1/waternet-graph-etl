@@ -58,9 +58,9 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: injection framework with ground truth and 5 error types.
 - **Scope**: `etl/inject.py` (error type registry, `--rate`, `--seed`, `--types`), types: duplicate node, duplicate record, geometry gap, length mismatch, self-loop.
 - **Acceptance criteria**:
-  - [ ] The same seed produces an identical result (test).
-  - [ ] Every change has a row in `ground_truth.csv`.
-  - [ ] Output in `data/injected/<network>/<seed>/`.
+  - [x] The same seed produces an identical result (test).
+  - [x] Every change has a row in `ground_truth.csv`.
+  - [x] Output in `data/injected/<network>/<seed>/`.
 
 ### Session 5: Error injector, part 2 `[Nov 16–22]` · G5, G7, G8
 - **Goal**: remaining error types and synthetic isolation valves.

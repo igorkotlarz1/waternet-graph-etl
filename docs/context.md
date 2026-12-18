@@ -95,20 +95,20 @@ Quality gate: an object with an `ERROR` → `validation.quarantine`, not loaded 
 
 ## 6. Error injector
 
-Parameters: `--rate` (share of objects), `--seed`, `--types`. Each change → one row in `ground_truth.csv` (`object_type, object_id, error_type, expected_rule`).
+Parameters: `--rate` (share of objects **per error type**, at least 1: `max(1, round(rate × pool))`, pool = all nodes or all pipes), `--seed`, `--types`. Input is the clean extracted network in `data/raw/<network>/`; output goes to `data/injected/<network>/<seed>/` (`nodes.csv`, `edges.csv`, `ground_truth.csv`, `params.json`). Each change → one row in `ground_truth.csv` (`object_type, object_id, error_type, expected_rule, details`). An object receives at most one error. The same seed gives byte-identical output.
 
 | Error | How | Rule |
 |---|---|---|
 | duplicate node | copy with a new ID shifted by < 0.1 m | V09 |
 | duplicate record | repeated row with the same ID | V01 |
-| geometry gap | pipe endpoint shifted by 0.5–5 m | V07 |
+| geometry gap | pipe endpoint shifted by 0.6–5 m (pipes ≥ 100 m, so V08 is not triggered too) | V07 |
 | dangling pipe | pipe shortened before the target node | V13 |
 | disconnected fragment | removal of a bridge edge | V15 |
 | length mismatch | `length_m` × 0.5 or × 3 | V08 |
 | crossing without a node | added pipe crossing an existing one | V14 |
 | invalid attributes | negative diameter, unknown type, empty `to_node` | V02–V04 |
 | broken reference | `to_node` pointing to a non-existent node | V05 |
-| self-loop | `from_node = to_node` | V11 |
+| self-loop | `to_node` set to `from_node`, geometry unchanged (may also trigger V07) | V11 |
 
 Evaluation: precision, recall and F1 per rule. The clean network is the false-positive test (0 ERROR findings).
 

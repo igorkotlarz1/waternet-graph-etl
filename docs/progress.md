@@ -9,7 +9,8 @@
 | 1 | done | 2026-12-17 |
 | 2 | done | 2026-12-17 |
 | 3 | done (QGIS check pending) | 2026-12-17 |
-| 4 | to do | |
+| 4 | done | 2026-12-17 |
+| 5 | to do | |
 
 ## Later
 
@@ -17,6 +18,14 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 4: Error injector, part 1 (2026-12-17)
+- Done: `etl/inject.py` with an error-type registry (decorator, registry order = execution order), one seeded `numpy.random.Generator`, five types: `duplicate_node` (V09, copy shifted 0.01–0.09 m), `duplicate_record` (V01, repeated pipe row), `geometry_gap` (V07, endpoint shifted 0.6–5 m on pipes ≥ 100 m), `length_mismatch` (V08, `length_m` × 0.5 or × 3), `self_loop` (V11, `to_node = from_node`). `hdised inject --network --seed --rate --types --raw-dir --out-dir` writes `nodes.csv`, `edges.csv`, `ground_truth.csv` (with a JSON `details` column) and `params.json` to `data/injected/<network>/<seed>/`; `--add-valves` stays a stub until Session 5.
+- Decisions (approved brief): `--rate` per error type with a minimum of 1; at most one error per object; the injector reads `data/raw/<network>/` and asks to run `hdised extract` when it is missing. `docs/context.md` §6 updated.
+- Net3 at rate 0.05: 29 errors (5 duplicate nodes, 6 of each pipe error type).
+- Verified: `ruff check`, `ruff format --check`, `pytest` (69 passed): byte-identical output for the same seed, different seeds differ, every changed object has exactly one ground-truth row and vice versa, each type breaks its rule (checked with shapely), clean input untouched.
+- Known overlaps for evaluation (Session 13): a duplicate node is also isolated (V12); a self-loop keeps its geometry, so V07 may fire on it as well.
+- Next step: Session 5, error injector part 2.
 
 ### Session 3: Georeferencing (2026-12-17)
 - Done: `etl/georef.py` (affine transform with uniform scale, rotation around the network centre and offset to an EPSG:2180 origin; scale fitted as the median ratio of EPANET pipe length to drawn length; coordinates rounded to mm; pipe endpoints copied verbatim from the georeferenced nodes; length discrepancy report; GeoPackage writer), `hdised extract` georeferences by default (`--no-georef` keeps local coordinates) and writes `data/output/<network>/georef.json` and `network.gpkg` (layers `nodes`, `edges`, EPSG:2180). Settings `GEOREF_ORIGIN_X/Y` (default Poznań centre 358900, 506500), `GEOREF_ROTATION_DEG`, `GEOREF_SCALE`.
