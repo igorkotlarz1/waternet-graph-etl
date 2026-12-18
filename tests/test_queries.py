@@ -15,6 +15,8 @@ from etl.load_graph import count_components, load_graph, read_marts
 from etl.queries import (
     CYPHER_DIR,
     QueriesError,
+    V15Check,
+    _drop_projection,
     format_value,
     load_queries,
     markdown_table,
@@ -85,6 +87,39 @@ def test_formatting():
     assert markdown_table(["a"], []) == "_No rows._"
 
 
+def _check(**kw) -> V15Check:
+    base = dict(
+        graph_components=1,
+        graph_without_source=0,
+        graph_has_source=True,
+        v15_without_source=0,
+        v15_has_source=True,
+        staging_run=1,
+        quarantined=0,
+    )
+    return V15Check(**(base | kw))
+
+
+def test_v15_check_compares_components_without_source():
+    # two supplied parts are 2 WCC components but one `source` group in V15: still a match
+    assert _check(graph_components=2).ok
+    assert _check(graph_components=3, graph_without_source=1, v15_without_source=1).ok
+    assert not _check(graph_components=2, graph_without_source=1).ok
+    assert not _check(graph_has_source=False, graph_without_source=1, v15_without_source=1).ok
+    # after quarantine the numbers are shown, not judged
+    assert _check(graph_without_source=4, quarantined=10).ok
+
+
+def test_drop_projection_ignores_missing_gds():
+    from neo4j.exceptions import ClientError
+
+    class Session:
+        def run(self, *_a, **_k):
+            raise ClientError("There is no procedure with the name `gds.graph.drop`")
+
+    _drop_projection(Session())  # no exception
+
+
 # --- graph tests ----------------------------------------------------------------------
 
 
@@ -146,7 +181,9 @@ def test_queries_on_clean_net3(gds_graph, runs):
     )
 
     assert _result(report, "Q2").rows == []  # no isolated node
-    assert _result(report, "Q3").rows  # the busiest node has neighbours
+    q3 = _rows(_result(report, "Q3"))
+    assert q3  # the busiest node has neighbours
+    assert all(r["hops"] == len(r["via"]) for r in q3)  # via is a shortest path
     q4 = _rows(_result(report, "Q4"))[0]
     assert q4["nodeCount"] == sum(labels.values())
     assert q4["relationshipCount"] == 2 * sum(types.values())  # undirected
@@ -158,7 +195,7 @@ def test_queries_on_clean_net3(gds_graph, runs):
     q6 = _rows(_result(report, "Q6"))[0]
     assert (q6["components"], q6["components_without_source"]) == (1, 0)
     assert report.v15 is not None and report.v15.comparable and report.v15.ok
-    assert report.v15.v15_components == 1
+    assert (report.v15.v15_without_source, report.v15.v15_has_source) == (0, True)
 
     # Q7 without valves: no error, nothing to close
     q7 = _rows(_result(report, "Q7"))[0]
@@ -227,9 +264,10 @@ def test_cli_queries(gds_graph, runs, monkeypatch, tmp_path):
 
     result = runner.invoke(cli.app, ["queries", "--out", str(out)])
     assert result.exit_code == 0, result.output
-    assert "Q6 vs V15: 1 component(s) in Neo4j, 1 in staging.int_components (match)" in (
-        result.output
-    )
+    assert (
+        "Q6 vs V15: 1 component(s) in Neo4j, 0 without a source; "
+        "V15 (staging): 0 component(s) without a source (match)."
+    ) in result.output
     text = out.read_text()
     assert f"run **{clean}**" in text
     for i in range(1, 9):
@@ -243,6 +281,20 @@ def test_cli_queries(gds_graph, runs, monkeypatch, tmp_path):
     driver.execute_query("MATCH (n) DETACH DELETE n")
     result = runner.invoke(cli.app, ["queries", "--out", str(out)])
     assert result.exit_code == 1 and "graph is empty" in result.output
+
+
+def test_queries_need_a_transformed_staging(gds_graph, runs):
+    settings, _ = gds_graph
+    clean, _ = runs
+    transform(settings, clean)
+    load_graph(settings)
+    with psycopg.connect(settings.pg_conninfo, autocommit=True) as conn:
+        conn.execute("drop table staging.int_components cascade")
+    try:
+        with pytest.raises(QueriesError, match="run `hdised transform` first"):
+            run_queries(settings)
+    finally:
+        transform(settings, clean)
 
 
 def test_cypher_dir_is_the_repository_folder():

@@ -148,7 +148,7 @@ Evaluation: precision, recall and F1 per rule. The clean network is the false-po
 | Q7 | burst pipe: segment reachable through `PIPE` only (`apoc.path.subgraphNodes`), valves to close and pumps to stop on its boundary, demand cut off (default pipe: next to a valve, with the most boundary valves) | failure isolation with synthetic valves (G8) |
 | Q8 | betweenness, top 10 | critical nodes |
 
-- Q6 vs V15: after the queries the WCC count is compared with the number of components in `staging.int_components` (the model of V15) for the same run. When nothing is quarantined the counts must be equal (a mismatch exits with code 1); otherwise quarantine removes objects and can split components, so both numbers are printed without a verdict. A graph run different from the staging run is an error.
+- Q6 vs V15: after the queries the WCC result is compared with `staging.int_components` (the model of V15) for the same run. V15 gives every node reachable from a source the component id `source`, so the comparison is on the components **without** a source and on whether any source exists. When nothing is quarantined they must be equal (a mismatch exits with code 1); otherwise quarantine removes objects and can split components, so both numbers are printed without a verdict. A graph run different from the staging run, or an empty or missing staging, is an error.
 
 ## 8. LLM layer
 

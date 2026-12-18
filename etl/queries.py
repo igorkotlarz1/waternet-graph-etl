@@ -15,6 +15,7 @@ Q6 is compared with `staging.int_components`, the model behind rule V15 in PostG
 
 from __future__ import annotations
 
+import contextlib
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -62,11 +63,19 @@ class QueryResult:
 
 @dataclass(frozen=True)
 class V15Check:
-    """Q6 against the components of `staging.int_components` (rule V15) for the same run."""
+    """Q6 against rule V15 (`staging.int_components`) for the same run.
+
+    V15 counts the components without a tank or reservoir; every node reachable from a
+    source shares the component id `source`. So the comparable numbers are the components
+    without a source, and whether any part of the network has a source.
+    """
 
     graph_components: int
-    v15_components: int
-    staging_run: int | None
+    graph_without_source: int
+    graph_has_source: bool
+    v15_without_source: int
+    v15_has_source: bool
+    staging_run: int
     quarantined: int
 
     @property
@@ -76,7 +85,10 @@ class V15Check:
 
     @property
     def ok(self) -> bool:
-        return not self.comparable or self.graph_components == self.v15_components
+        return not self.comparable or (
+            self.graph_without_source == self.v15_without_source
+            and self.graph_has_source == self.v15_has_source
+        )
 
 
 @dataclass
@@ -163,23 +175,41 @@ def _graph_run(session) -> tuple[int, str]:
     return int(rec["run"]), rec["network"] or "?"
 
 
-def v15_components(settings: Settings) -> tuple[int, int | None, int]:
-    """Components in `staging.int_components`, the staging run and the quarantined count."""
+V15_SQL = """
+select
+    (select min(run_id) from staging.stg_nodes),
+    (select count(distinct component_id) from staging.int_components
+     where not component_has_source),
+    (select coalesce(bool_or(component_has_source), false) from staging.int_components),
+    (select count(*) from validation.quarantine)
+"""
+
+
+def v15_components(settings: Settings) -> tuple[int, int, bool, int]:
+    """Staging run, components without a source (V15), any source, quarantined objects."""
     import psycopg
 
-    with psycopg.connect(settings.pg_conninfo) as conn:
-        (components,) = conn.execute(
-            "select count(distinct component_id) from staging.int_components"
-        ).fetchone()
-        (run,) = conn.execute("select min(run_id) from staging.stg_nodes").fetchone()
-        (quarantined,) = conn.execute("select count(*) from validation.quarantine").fetchone()
-    return int(components), run, int(quarantined)
+    try:
+        with psycopg.connect(settings.pg_conninfo) as conn:
+            run, without_source, has_source, quarantined = conn.execute(V15_SQL).fetchone()
+    except psycopg.OperationalError:
+        raise
+    except psycopg.Error as exc:
+        raise QueriesError(
+            f"Cannot read V15 from PostGIS ({str(exc).splitlines()[0]}): "
+            "run `hdised transform` first."
+        ) from exc
+    if run is None:
+        raise QueriesError("staging is empty: run `hdised transform` first.")
+    return int(run), int(without_source), bool(has_source), int(quarantined)
 
 
-def _q6_components(results: list[QueryResult]) -> int | None:
+def _q6_row(results: list[QueryResult]) -> dict | None:
     for r in results:
-        if r.query.number == 6 and r.error is None and r.rows and "components" in r.columns:
-            return int(r.rows[0][r.columns.index("components")])
+        if r.query.number == 6 and r.error is None and r.rows:
+            row = dict(zip(r.columns, r.rows[0], strict=True))
+            if {"components", "components_without_source"} <= row.keys():
+                return row
     return None
 
 
@@ -203,19 +233,39 @@ def run_queries(
         driver.verify_connectivity()
         with driver.session(default_access_mode=READ_ACCESS) as session:
             run_id, network = _graph_run(session)
-            results = [_run_query(session, q, overrides) for q in queries]
-            session.run("CALL gds.graph.drop('network', false) YIELD graphName").consume()
+            try:
+                results = [_run_query(session, q, overrides) for q in queries]
+            finally:
+                _drop_projection(session)
     v15 = None
-    graph_components = _q6_components(results)
-    if check_v15 and graph_components is not None:
-        components, staging_run, quarantined = v15_components(settings)
-        if staging_run is not None and int(staging_run) != run_id:
+    q6 = _q6_row(results)
+    if check_v15 and q6 is not None:
+        staging_run, without_source, has_source, quarantined = v15_components(settings)
+        if staging_run != run_id:
             raise QueriesError(
                 f"The graph holds run {run_id} but staging holds run {staging_run}: "
                 f"run `hdised transform --run-id {run_id}` and `hdised load-graph` first."
             )
-        v15 = V15Check(graph_components, components, staging_run, quarantined)
+        components = int(q6["components"])
+        graph_without = int(q6["components_without_source"])
+        v15 = V15Check(
+            graph_components=components,
+            graph_without_source=graph_without,
+            graph_has_source=components > graph_without,
+            v15_without_source=without_source,
+            v15_has_source=has_source,
+            staging_run=staging_run,
+            quarantined=quarantined,
+        )
     return QueriesReport(run_id, network, results, v15)
+
+
+def _drop_projection(session) -> None:
+    """Drop the in-memory projection of Q4; without GDS there is nothing to drop."""
+    from neo4j.exceptions import Neo4jError
+
+    with contextlib.suppress(Neo4jError):
+        session.run("CALL gds.graph.drop('network', false) YIELD graphName").consume()
 
 
 # --- output --------------------------------------------------------------------------
@@ -263,17 +313,17 @@ def markdown_table(columns: list[str], rows: list[list[Any]], max_rows: int = MA
 
 
 def v15_text(check: V15Check) -> str:
+    graph = (
+        f"{check.graph_components} component(s) in Neo4j, "
+        f"{check.graph_without_source} without a source"
+    )
+    v15 = f"V15 (staging): {check.v15_without_source} component(s) without a source"
     if check.comparable:
         verdict = "match" if check.ok else "MISMATCH"
-        return (
-            f"Q6 vs V15: {check.graph_components} component(s) in Neo4j, "
-            f"{check.v15_components} in staging.int_components ({verdict})."
-        )
+        return f"Q6 vs V15: {graph}; {v15} ({verdict})."
     return (
-        f"Q6 vs V15: {check.graph_components} component(s) in Neo4j, "
-        f"{check.v15_components} in staging.int_components; not compared because "
-        f"{check.quarantined} object(s) were quarantined, which removes them from the graph "
-        "and can split components."
+        f"Q6 vs V15: {graph}; {v15}; not compared because {check.quarantined} object(s) "
+        "were quarantined, which removes them from the graph and can split components."
     )
 
 
