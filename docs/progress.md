@@ -16,7 +16,8 @@
 | 8 | done | 2026-12-18 |
 | 9 | done | 2026-12-18 |
 | 10 | done (QGIS check pending) | 2026-12-18 |
-| 11 | to do | |
+| 11 | done | 2026-12-18 |
+| 12 | to do | |
 
 ## Later
 
@@ -24,6 +25,14 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 11: Neo4j load (2026-12-18)
+- Done: `etl/load_graph.py` and `hdised load-graph [--run-id N] [--batch-size 1000]`. Reads `marts.graph_nodes` / `marts.graph_edges` only; creates uniqueness constraints on `Node.id` and on the `id` of `PIPE`, `PUMP`, `VALVE`; then, in one transaction, deletes every relationship that is not in marts as (type, id, ends) of this run, writes nodes with `UNWIND` + `MERGE (n:Node {id})` in batches, sets the type label and removes the others, writes relationships with `MERGE (a)-[:TYPE {id}]->(b)`, and `DETACH DELETE`s every node that is not a `:Node` of this run in marts (the database mirrors marts). Properties: marts columns plus `run_id`, `network` and a cartesian `location` point (srid 7203, EPSG:2180 metres). Reconciliation: counts per label and type, `length_m` sum per type (1 mm), totals over the whole database, number of connected components (the same union-find on marts and on the graph read back from Neo4j); a mismatch rolls the transaction back (the previous graph stays), raises `ReconciliationError` and the CLI exits 1. Marts holding more than one run is refused. Plain Cypher, no APOC or GDS.
+- Decisions (brief accepted as recommended): relationship uniqueness constraints (supported by Neo4j 5.26 Community); stale objects are deleted by `run_id` rather than by wiping the graph; graph tests reset the Neo4j database because the graph is derived data.
+- Results: injected Net3 (seed 42): 115 nodes (110 Junction, 3 Tank, 2 Reservoir), 107 relationships (85 PIPE, 1 PUMP, 21 VALVE), 12 components in marts and Neo4j. Clean Net3 after it: 27 stale nodes and 107 stale relationships removed, 97 nodes, 119 relationships, 1 component.
+- Verified: `ruff check`, `ruff format --check`, `pytest` (124 passed) with PostGIS and Neo4j 5.26 Community in Docker: two loads (batch 7 and 1000) give an identical graph, switching runs leaves no object of the old run, a reload repairs a tampered graph (wrong label, foreign node, moved relationship, lost property), reconciliation names the failing checks, a failed load leaves the previous graph untouched, foreign nodes and relationship types are removed, the CLI exits 1 on a mismatch, a wrong `--run-id`, marts with two runs, a missing marts schema or an unreachable Neo4j. A self code-review (Graphify's free plan is used up) found six issues, all fixed with tests: non-atomic load, mixed-run marts passing the check, rounded length comparison, foreign objects invisible to reconciliation, null ids escaping deletion, and constraint errors shown as tracebacks.
+- Not verified here: the load against the repository's `docker compose` Neo4j with APOC and GDS (the cloud test container has neither; the loader does not use them).
+- Next step: Session 12, queries Q1–Q8.
 
 ### Session 10: Quality gate, marts and report (2026-12-18)
 - Done: dbt models tagged `gate`: `validation.issues` (unions the `store_failures` table of every test with `meta.rule_id`, found by walking dbt's graph at compile time; row tests V01–V05 normalised to object ID, CSV line and column/value), `validation.quarantine` (ERROR objects plus edges whose end node is quarantined or missing, reason `endpoint_quarantined`), `marts.graph_nodes` / `marts.graph_edges` (staging minus quarantine, `has_warning`, `warning_rules`, Neo4j label, x/y, GiST index) and gate tests (unique/non-null IDs and geometry, dictionary values, mart edges point at mart nodes, one quarantine row per object). `hdised transform` now runs `seed`, `run --exclude tag:gate`, `test --exclude tag:gate`, `run --select tag:gate`, `test --select tag:gate`; a failing gate test is a `TransformError`, and the CLI prints a gate summary. `hdised report [--run-id N] [--out-dir reports]` (`etl/report.py`, Jinja2 template `etl/templates/report.html.j2`) writes `report.html`, `issues.csv` and `issues.gpkg` to `reports/<network>/run_<id>/`; it refuses a run other than the one the warehouse holds.

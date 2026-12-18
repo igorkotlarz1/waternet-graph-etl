@@ -304,10 +304,69 @@ def report(
         typer.echo(f"  {kind:<4} {path}")
 
 
+def _print_reconciliation(reconciliation) -> None:
+    typer.echo(f"Reconciliation with marts (run {reconciliation.run_id}):")
+    width = max(len(c.name) for c in reconciliation.checks)
+    for c in reconciliation.checks:
+        mark = "OK  " if c.ok else "FAIL"
+        typer.secho(
+            f"  {mark} {c.name:<{width}}  PostGIS {c.postgis:g}  Neo4j {c.neo4j:g}",
+            fg=typer.colors.GREEN if c.ok else typer.colors.RED,
+        )
+
+
 @app.command("load-graph")
-def load_graph() -> None:
+def load_graph(
+    run_id: Annotated[
+        int | None,
+        typer.Option(
+            "--run-id", help="Expected run (default: the run built by the last transform)."
+        ),
+    ] = None,
+    batch_size: Annotated[
+        int, typer.Option("--batch-size", min=1, help="Rows per UNWIND batch.")
+    ] = 1000,
+) -> None:
     """Load the `marts` schema into Neo4j and reconcile against PostGIS."""
-    _not_implemented("load-graph", 11)
+    import psycopg
+    from neo4j.exceptions import AuthError, Neo4jError, ServiceUnavailable
+
+    from etl.load_graph import LoadGraphError, ReconciliationError
+    from etl.load_graph import load_graph as run_load
+
+    try:
+        result = run_load(get_settings(), run_id, batch_size)
+    except ReconciliationError as exc:
+        _print_reconciliation(exc.reconciliation)
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except LoadGraphError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except psycopg.OperationalError as exc:
+        typer.secho(
+            f"Cannot connect to PostGIS ({str(exc).splitlines()[0]}).",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+    except (ServiceUnavailable, AuthError) as exc:
+        typer.secho(f"Cannot connect to Neo4j ({exc}).", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except Neo4jError as exc:
+        typer.secho(
+            f"Neo4j error, the graph was not changed ({exc}).", fg=typer.colors.RED, err=True
+        )
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Loaded run {result.run_id} ({result.network}) into Neo4j:")
+    typer.echo("  nodes: " + ", ".join(f"{n} :{k}" for k, n in result.nodes.items()))
+    typer.echo("  relationships: " + ", ".join(f"{n} :{k}" for k, n in result.edges.items()))
+    typer.echo(
+        f"  removed: {result.deleted_nodes} stale node(s), "
+        f"{result.deleted_edges} stale relationship(s)"
+    )
+    _print_reconciliation(result.reconciliation)
+    typer.secho("Graph matches marts.", fg=typer.colors.GREEN)
 
 
 @app.command()

@@ -107,8 +107,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: `hdised load-graph` with reconciliation.
 - **Scope**: `etl/load_graph.py` (constraints, batches of 1000, `UNWIND`+`MERGE`, type labels, removal of objects outside the current `run_id`), reconciliation.
 - **Acceptance criteria**:
-  - [ ] Running twice yields an identical graph (idempotency test).
-  - [ ] Reconciliation: counts, total `length_m` and number of components match PostGIS; a mismatch exits with a non-zero code.
+  - [x] Running twice yields an identical graph (idempotency test).
+  - [x] Reconciliation: counts, total `length_m` and number of components match PostGIS; a mismatch exits with a non-zero code.
 
 ### Session 12: Queries Q1–Q8 `[Dec 7–13]` · G4, G8
 - **Goal**: `cypher/q1..q8.cypher` and `hdised queries` printing results to the terminal and to `reports/queries.md`.
