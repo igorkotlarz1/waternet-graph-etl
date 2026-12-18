@@ -12,15 +12,21 @@
 | 4 | done | 2026-12-17 |
 | 5 | done | 2026-12-18 |
 | 6 | done | 2026-12-18 |
-| 7 | to do | |
+| 7 | done | 2026-12-18 |
+| 8 | to do | |
 
 ## Later
 
-- Net3 pipes `20`, `40`, `50` (tank connections) have roughness 199 and diameter 2514.6 mm, outside the V04 ranges (roughness 50–150, DN 20–2000 mm). Before Session 7, decide whether to widen the V04 ranges or treat them as known exceptions, otherwise clean Net3 will not reach 0 violations.
-- Staging (Session 7) must pick one `run_id` (default: the latest in `raw.runs`); old runs are never deleted by the ETL, so a cleanup command may be useful later.
+- Old runs in `raw` are never deleted by the ETL; a cleanup command may be useful later.
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 7: dbt staging and rules V01–V05 (2026-12-18)
+- Done: dbt project in `dbt/` (profile from `PG_*` environment variables, custom schema names used verbatim: `staging`, `validation`), source `raw`, models `stg_nodes` and `stg_edges` (one run: `--vars '{run_id: N}'`, default the latest in `raw.runs`; numeric casts that turn non-numbers into NULL, `ST_GeomFromText` with SRID 2180, `geom_is_valid` flag and `ST_MakeValid`), seed `validation_rules.csv` (V01–V16), macros `in_range`, `unique_rows`, `accepted_values_rows`, `relationships_rows` (they return the whole offending rows, so every finding carries the object ID), 24 tests for V01–V05 named `vNN_<what>` with `rule_id` and severity in `meta` and `store_failures` into `validation`. `hdised transform [--run-id N]` runs `dbt build` and prints the violations per rule; it exits 1 only when dbt itself fails.
+- Decisions (brief accepted as recommended): `dbt-core` 1.11 and `dbt-postgres` added to `pyproject.toml`; V04 ranges widened to DN 20–3000 mm and roughness 50–200 (Net3 tank connections `20`, `40`, `50` have DN 2514.6 and roughness 199), stored as dbt vars; dbt telemetry off.
+- Verified: `ruff check`, `ruff format --check`, `pytest` (100 passed) including integration tests on PostGIS 16-3.4: clean Net3 gives 0 violations; injected Net3 (seed 42, rate 0.05) gives exactly the ground-truth edges per rule (V01 6 duplicated IDs, 12 rows; V02 3; V03 1; V04 2; V05 6).
+- Next step: Session 8, geometry rules V06–V10.
 
 ### Session 6: Raw load (2026-12-18)
 - Done: `etl/load_raw.py` and `etl/sql/raw.sql`: `raw.runs` (bigint identity `run_id`, network, seed, source directory, row counts, SHA-256 of both files, `params` jsonb) and `raw.nodes` / `raw.edges` (all CSV columns as text plus `run_id` and `line_no`). `hdised load-raw --network Net3 [--seed N] [--source DIR]` creates the tables if needed, checks the CSV headers, and loads both files in one transaction via psycopg `COPY` (temporary table numbering the rows, then insert with the `run_id`). Without `--seed` it reads `data/raw/<network>/`, with it `data/injected/<network>/<seed>/` (metadata from `params.json`).

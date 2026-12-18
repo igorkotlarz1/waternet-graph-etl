@@ -12,4 +12,5 @@ reports/*
 dbt/target/
 dbt/logs/
 dbt/dbt_packages/
+dbt/.user.yml
 .claude/settings.local.json

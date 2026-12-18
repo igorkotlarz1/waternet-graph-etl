@@ -1,0 +1,257 @@
+# Rules V01-V05 (docs/context.md section 5). Test names start with the rule ID;
+# meta.rule_id links each test to dbt/seeds/validation_rules.csv.
+version: 2
+models:
+- name: stg_nodes
+  description: Typed nodes of the selected raw run.
+  columns:
+  - name: node_id
+    description: Node ID (text).
+    data_tests:
+    - unique_rows:
+        name: v01_unique_node_id
+        config:
+          severity: error
+          meta:
+            rule_id: V01
+            severity: ERROR
+    - not_null:
+        name: v02_not_null_node_id
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+  - name: node_type
+    data_tests:
+    - not_null:
+        name: v02_not_null_node_type
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+    - accepted_values_rows:
+        name: v03_accepted_node_type
+        config:
+          severity: error
+          meta:
+            rule_id: V03
+            severity: ERROR
+        arguments:
+          values:
+          - JUNCTION
+          - TANK
+          - RESERVOIR
+  - name: elevation_m
+    data_tests:
+    - not_null:
+        name: v02_not_null_elevation_m
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+  - name: geom
+    description: POINT, EPSG:2180, made valid.
+    data_tests:
+    - not_null:
+        name: v02_not_null_node_geom
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+  - name: geom_is_valid
+    description: Validity of the geometry as received (for V06).
+- name: stg_edges
+  description: Typed pipes, pumps and valves of the selected raw run.
+  columns:
+  - name: edge_id
+    data_tests:
+    - unique_rows:
+        name: v01_unique_edge_id
+        config:
+          severity: error
+          meta:
+            rule_id: V01
+            severity: ERROR
+    - not_null:
+        name: v02_not_null_edge_id
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+  - name: edge_type
+    data_tests:
+    - not_null:
+        name: v02_not_null_edge_type
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+    - accepted_values_rows:
+        name: v03_accepted_edge_type
+        config:
+          severity: error
+          meta:
+            rule_id: V03
+            severity: ERROR
+        arguments:
+          values:
+          - PIPE
+          - PUMP
+          - VALVE
+  - name: from_node
+    data_tests:
+    - not_null:
+        name: v02_not_null_from_node
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+    - relationships_rows:
+        name: v05_from_node_exists
+        config:
+          severity: error
+          meta:
+            rule_id: V05
+            severity: ERROR
+        arguments:
+          to: ref('stg_nodes')
+          field: node_id
+  - name: to_node
+    data_tests:
+    - not_null:
+        name: v02_not_null_to_node
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+    - relationships_rows:
+        name: v05_to_node_exists
+        config:
+          severity: error
+          meta:
+            rule_id: V05
+            severity: ERROR
+        arguments:
+          to: ref('stg_nodes')
+          field: node_id
+  - name: status
+    data_tests:
+    - not_null:
+        name: v02_not_null_status
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+    - accepted_values_rows:
+        name: v03_accepted_status
+        config:
+          severity: error
+          meta:
+            rule_id: V03
+            severity: ERROR
+        arguments:
+          values:
+          - OPEN
+          - CLOSED
+          - CV
+  - name: valve_type
+    description: Null for pipes and pumps.
+    data_tests:
+    - accepted_values_rows:
+        name: v03_accepted_valve_type
+        config:
+          severity: error
+          meta:
+            rule_id: V03
+            severity: ERROR
+        arguments:
+          values:
+          - PRV
+          - PSV
+          - PBV
+          - FCV
+          - TCV
+          - GPV
+  - name: length_m
+    description: Geometric pipe length (ADR-009); null for pumps and valves.
+    data_tests:
+    - not_null:
+        name: v02_not_null_pipe_length_m
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+          where: edge_type = 'PIPE'
+    - in_range:
+        name: v04_range_pipe_length_m
+        config:
+          severity: error
+          meta:
+            rule_id: V04
+            severity: ERROR
+          where: edge_type = 'PIPE'
+        arguments:
+          min_value: 0
+          min_inclusive: false
+  - name: diameter_mm
+    data_tests:
+    - not_null:
+        name: v02_not_null_pipe_diameter_mm
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+          where: edge_type = 'PIPE'
+    - in_range:
+        name: v04_range_diameter_mm
+        config:
+          severity: error
+          meta:
+            rule_id: V04
+            severity: ERROR
+          where: edge_type in ('PIPE', 'VALVE')
+        arguments:
+          min_value: '{{ var(''v04_diameter_mm'')[0] }}'
+          max_value: '{{ var(''v04_diameter_mm'')[1] }}'
+  - name: roughness
+    data_tests:
+    - not_null:
+        name: v02_not_null_pipe_roughness
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR
+          where: edge_type = 'PIPE'
+    - in_range:
+        name: v04_range_pipe_roughness
+        config:
+          severity: error
+          meta:
+            rule_id: V04
+            severity: ERROR
+          where: edge_type = 'PIPE'
+        arguments:
+          min_value: '{{ var(''v04_roughness'')[0] }}'
+          max_value: '{{ var(''v04_roughness'')[1] }}'
+  - name: geom
+    description: LINESTRING, EPSG:2180, made valid.
+    data_tests:
+    - not_null:
+        name: v02_not_null_edge_geom
+        config:
+          severity: error
+          meta:
+            rule_id: V02
+            severity: ERROR

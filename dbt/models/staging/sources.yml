@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: raw
+    description: CSV rows exactly as loaded by `hdised load-raw` (all columns text).
+    schema: raw
+    tables:
+      - name: runs
+        description: One row per load, with row counts and SHA-256 of the source files.
+      - name: nodes
+      - name: edges

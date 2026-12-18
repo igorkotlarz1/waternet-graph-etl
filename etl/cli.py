@@ -228,9 +228,32 @@ def load_raw(
 
 
 @app.command()
-def transform() -> None:
-    """Run dbt: staging models, validation rules V01-V16, quality gate, marts."""
-    _not_implemented("transform", 7)
+def transform(
+    run_id: Annotated[
+        int | None,
+        typer.Option("--run-id", help="Raw run to validate (default: the latest load)."),
+    ] = None,
+) -> None:
+    """Run dbt: staging models and validation rules; print violations per rule."""
+    from etl.transform import TransformError
+    from etl.transform import transform as run_transform
+
+    try:
+        result = run_transform(get_settings(), run_id)
+    except TransformError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    run_txt = "latest run" if run_id is None else f"run {run_id}"
+    typer.echo(f"Validation of {run_txt}: {len(result.checks)} checks")
+    for rule_id, rows in result.violations().items():
+        colour = typer.colors.RED if rows else typer.colors.GREEN
+        typer.secho(f"  {rule_id}  {rows} violation(s)", fg=colour)
+    failed = [c for c in result.checks if c.failures]
+    for check in failed:
+        typer.echo(f"    {check.name}: {check.failures} -> validation.{check.name}")
+    total = sum(c.failures for c in result.checks)
+    typer.secho(f"Total violations: {total}", fg=typer.colors.RED if total else typer.colors.GREEN)
 
 
 @app.command()
