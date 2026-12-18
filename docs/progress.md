@@ -10,7 +10,8 @@
 | 2 | done | 2026-12-17 |
 | 3 | done (QGIS check pending) | 2026-12-17 |
 | 4 | done | 2026-12-17 |
-| 5 | to do | |
+| 5 | done | 2026-12-18 |
+| 6 | to do | |
 
 ## Later
 
@@ -18,6 +19,15 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 5: Error injector, part 2 (2026-12-18)
+- Done: five more types in `etl/inject.py`: `dangling_pipe` (V13, one end moved to a new node 0.2–0.9 m short of the original one, non-bridge pipes only), `disconnected_fragment` (V15, removal of a bridge whose cut-off side has no reservoir or tank), `crossing_without_node` (V14, new straight pipe between two junctions of the same component that crosses an existing pipe), `invalid_attributes` (V02/V03/V04 chosen per pipe: empty `to_node`, unknown `edge_type`, negative diameter; the rule is recorded per row), `broken_reference` (V05, `to_node` set to a missing node). Graph types re-evaluate candidates after every change; pool sizes come from the clean network. `--add-valves SHARE` inserts 3 m `TCV` isolation valves at the start of that share of pipes before the errors (no ground truth, IDs in `params.json`); `--types none` gives a clean copy.
+- Decisions (brief accepted as recommended): dangling pipe via a new end node (no V07 overlap); only bridges that cut off a sourceless fragment; bridges and components computed with a small BFS (no new dependency); valve length 3 m so V13 does not fire on the shortened pipe.
+- Net3 at rate 0.05 with `--add-valves 0.2`: 60 errors (6 per type, invalid attributes split 3/2/1 between V02/V04/V03) and 23 valves.
+- Verified: `ruff check`, `ruff format --check`, `pytest` (83 passed): each new type breaks its rule (shapely and graph checks), a removed bridge adds exactly one component without a source, dangling pipes never split the network, crossings never reconnect a cut-off fragment, valves keep the network connected and geometrically consistent.
+- Fixed on the way: when no extra rows were added, output columns became `object` and floats were written without the `%.6f` format.
+- Known overlaps for evaluation (Session 13): a duplicate node is an isolated, sourceless component, so V12 and V15 fire on it; Net3 has only 23 independent loops, so the dangling-pipe rate is capped at about 0.2.
+- Next step: Session 6, raw load into PostGIS.
 
 ### Session 4: Error injector, part 1 (2026-12-17)
 - Done: `etl/inject.py` with an error-type registry (decorator, registry order = execution order), one seeded `numpy.random.Generator`, five types: `duplicate_node` (V09, copy shifted 0.01–0.09 m), `duplicate_record` (V01, repeated pipe row), `geometry_gap` (V07, endpoint shifted 0.6–5 m on pipes ≥ 100 m), `length_mismatch` (V08, `length_m` × 0.5 or × 3), `self_loop` (V11, `to_node = from_node`). `hdised inject --network --seed --rate --types --raw-dir --out-dir` writes `nodes.csv`, `edges.csv`, `ground_truth.csv` (with a JSON `details` column) and `params.json` to `data/injected/<network>/<seed>/`; `--add-valves` stays a stub until Session 5.
