@@ -39,8 +39,10 @@ models:
     staging:
       +schema: staging
       +materialized: table
-      # GiST index for the spatial joins of V09-V14 (tables are rebuilt on every run).
-      +post-hook: "create index if not exists {{ this.name }}_geom_gix on {{ this }} using gist (geom)"
+      # GiST index for the spatial joins of V09-V14. dbt-postgres names it uniquely, so it is
+      # not lost with the __dbt_backup table on a rebuild (unlike a fixed-name post-hook).
+      +indexes:
+        - {columns: ["geom"], type: gist}
     intermediate:
       +schema: staging
       +materialized: table

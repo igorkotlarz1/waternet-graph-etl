@@ -266,6 +266,8 @@ def handmade_run(warehouse, data_dirs, tmp_path_factory):
         w.writerow(["wrong_srid", "JUNCTION", "10", "0", "SRID=4326;POINT (16.93 52.41)"])
         w.writerow(["wrong_type", "JUNCTION", "10", "0", "LINESTRING (0 0, 1 1)"])
         w.writerow(["empty", "JUNCTION", "10", "0", "POINT EMPTY"])
+        # No node type at all: still stranded (V15), not only incomplete (V02).
+        w.writerow(["no_type", "", "10", "0", "POINT (358900 506500)"])
     with (src / "edges.csv").open() as fh:
         pipe = next(r for r in csv.DictReader(fh) if r["edge_id"] == "101")
     start, end = re.findall(r"[\d.]+ [\d.]+", pipe["geom_wkt"])
@@ -302,24 +304,53 @@ def handmade_run(warehouse, data_dirs, tmp_path_factory):
         w.writerow(
             [*{**pipe, "edge_id": "101_detour", "length_m": length, "geom_wkt": detour}.values()]
         )
+        # A dead-end pipe whose row appears twice (V01): its end node keeps degree 1.
+        degree = {}
+        for e in edges:
+            for n in (e["from_node"], e["to_node"]):
+                degree[n] = degree.get(n, 0) + 1
+        dead_end = min(
+            (e for e in edges if e["edge_type"] == "PIPE" and degree[e["to_node"]] == 1),
+            key=lambda e: e["edge_id"],
+        )
+        w.writerow(list(dead_end.values()))
     with psycopg.connect(warehouse.pg_conninfo, autocommit=True) as conn:
-        return load_raw(conn, resolve_source("Net3", None, src)).run_id, spike
+        run_id = load_raw(conn, resolve_source("Net3", None, src)).run_id
+    return run_id, spike, dead_end
 
 
 def test_handmade_errors_are_detected(warehouse, handmade_run):
-    run_id, spike = handmade_run
+    run_id, spike, dead_end = handmade_run
     result = transform(warehouse, run_id)
     found = _found(warehouse, result)
-    added_nodes = {"bad_wkt", "wrong_srid", "wrong_type", "empty"}
-    assert found["V06"] == added_nodes | {"101_wgs84"}
+    bad_geometry = {"bad_wkt", "wrong_srid", "wrong_type", "empty"}
+    added_nodes = bad_geometry | {"no_type"}
+    assert found["V01"] == {dead_end["edge_id"]}
+    assert found["V02"] == {"no_type"}
+    assert found["V06"] == bad_geometry | {"101_wgs84"}
     assert found["V10"] == {"101_copy"}
     # The added nodes have no edges: isolated (V12) and without a source (V15).
     assert found["V12"] == added_nodes
     assert found["V15"] == added_nodes
     # Only the spiked junction, not its neighbours whose medians it shifts.
     assert found["V16"] == {spike}
-    others = set(RULES) - {"V06", "V10", "V12", "V15", "V16"}
+    others = set(RULES) - {"V01", "V02", "V06", "V10", "V12", "V15", "V16"}
     assert all(not found[r] for r in others), found
+    with psycopg.connect(warehouse.pg_conninfo) as conn:
+        (degree,) = conn.execute(
+            "SELECT degree FROM staging.int_components WHERE node_id = %s",
+            (dead_end["to_node"],),
+        ).fetchone()
+        gist = {
+            r[0]
+            for r in conn.execute(
+                "SELECT tablename FROM pg_indexes WHERE schemaname = 'staging'"
+                " AND indexdef ILIKE '%%USING gist (geom)%%'"
+            )
+        }
+    assert degree == 1  # the duplicated row does not hide the dead end from V13
+    # The GiST index survives repeated rebuilds (this module runs transform many times).
+    assert gist == {"stg_nodes", "stg_edges"}
     with psycopg.connect(warehouse.pg_conninfo) as conn:
         problems = dict(
             conn.execute(
