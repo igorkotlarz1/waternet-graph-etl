@@ -63,7 +63,7 @@ models:
             rule_id: V02
             severity: ERROR
   - name: geom
-    description: Parsed geometry (NULL when geom_wkt cannot be parsed), made valid.
+    description: Parsed geometry in EPSG:2180, made valid; NULL when geom_wkt cannot be parsed or names another SRID (V06).
   - name: geom_is_valid
     description: Validity of the geometry as received (for V06).
 - name: stg_edges

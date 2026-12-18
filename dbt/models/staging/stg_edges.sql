@@ -39,5 +39,11 @@ select
     valve_type,
     geom_wkt,
     st_isvalid(geom_raw) as geom_is_valid,
-    case when st_isvalid(geom_raw) then geom_raw else st_makevalid(geom_raw) end as geom
+    -- Only geometry in the target CRS goes on (invariant 8); any other SRID is NULL here
+    -- and reported by V06, which re-parses geom_wkt.
+    case
+        when geom_raw is null or st_srid(geom_raw) <> {{ var('target_srid') }} then null
+        when st_isvalid(geom_raw) then geom_raw
+        else st_makevalid(geom_raw)
+    end as geom
 from parsed

@@ -222,6 +222,16 @@ def handmade_run(warehouse, data_dirs, tmp_path_factory):
                 }.values()
             ]
         )
+        # The same pipe in another CRS: V06 only; no spatial rule may mix it with EPSG:2180.
+        w.writerow(
+            [
+                *{
+                    **pipe,
+                    "edge_id": "101_wgs84",
+                    "geom_wkt": "SRID=4326;LINESTRING (16.9 52.4, 16.91 52.41)",
+                }.values()
+            ]
+        )
         # A second pipe between the same nodes on another route: not a duplicate.
         length = f"{shapely_wkt.loads(detour).length:.6f}"
         w.writerow(
@@ -234,7 +244,7 @@ def handmade_run(warehouse, data_dirs, tmp_path_factory):
 def test_handmade_geometry_errors_are_detected(warehouse, handmade_run):
     result = transform(warehouse, handmade_run)
     found = _found(warehouse, result)
-    assert found["V06"] == {"bad_wkt", "wrong_srid", "wrong_type", "empty"}
+    assert found["V06"] == {"bad_wkt", "wrong_srid", "wrong_type", "empty", "101_wgs84"}
     assert found["V10"] == {"101_copy"}
     assert all(not found[r] for r in RULES if r not in ("V06", "V10")), found
     with psycopg.connect(warehouse.pg_conninfo) as conn:
@@ -248,6 +258,7 @@ def test_handmade_geometry_errors_are_detected(warehouse, handmade_run):
         "wrong_srid": "wrong_srid",
         "wrong_type": "wrong_type",
         "empty": "empty",
+        "101_wgs84": "wrong_srid",
     }
 
 
