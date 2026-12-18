@@ -78,3 +78,25 @@ def runs(warehouse, data_dirs):
         clean = load_raw(conn, resolve_source("Net3", None, None, raw, injected)).run_id
         dirty = load_raw(conn, resolve_source("Net3", 42, None, raw, injected)).run_id
     return clean, dirty
+
+
+# --- Neo4j fixture shared by the graph tests (skipped without Neo4j) -----------------
+
+
+@pytest.fixture(scope="module")
+def graph(warehouse):
+    """Settings for the throwaway warehouse and the (reset) Neo4j database."""
+    from neo4j import GraphDatabase
+    from neo4j.exceptions import AuthError, ServiceUnavailable
+
+    auth = (warehouse.neo4j_user, warehouse.neo4j_password.get_secret_value())
+    driver = GraphDatabase.driver(warehouse.neo4j_uri, auth=auth, connection_timeout=3)
+    try:
+        driver.verify_connectivity()
+    except (ServiceUnavailable, AuthError, OSError):
+        driver.close()
+        pytest.skip("Neo4j is not reachable (start it with `docker compose up -d`)")
+    driver.execute_query("MATCH (n) DETACH DELETE n")
+    yield warehouse, driver
+    driver.execute_query("MATCH (n) DETACH DELETE n")
+    driver.close()

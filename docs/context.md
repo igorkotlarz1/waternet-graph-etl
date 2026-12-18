@@ -132,7 +132,23 @@ Evaluation: precision, recall and F1 per rule. The clean network is the false-po
 
 ## 7. Demonstration queries (Q1–Q8)
 
-Q1 node/relationship counts and total length · Q2 no isolated nodes · Q3 node neighbourhood · Q4 GDS projection `network` (undirected, weight `length_m`, default 0 for pumps and valves) · Q5 Dijkstra from source to consumer · Q6 WCC = component count from V15 · Q7 failure isolation (`apoc.path.subgraphNodes` over `PIPE`, valves/pumps on the boundary) · Q8 betweenness, top 10.
+`hdised queries [--out reports/queries.md] [--param name=value]` (`etl/queries.py`) runs `cypher/q1.cypher` … `q8.cypher` in order and prints each result; the Markdown file holds, per query, the title, "what it proves", the Cypher, the parameters and up to 20 rows.
+
+- Query files: header `// QN: title`, `// Proves: ...` and `// @param name = <Cypher returning the default>`; several statements are separated by a `;` at the end of a line, and the last one is reported. A `--param` value replaces the default.
+- All queries run in one **READ** session, so they cannot change the graph; the GDS projection is in memory and is dropped at the end. Needs APOC and GDS.
+
+| # | Query | What it proves |
+|---|---|---|
+| Q1 | node counts per label, relationship counts per type, total `length_m` | the import is complete (equal to marts) |
+| Q2 | nodes without any relationship | no isolated node passed validation and the gate |
+| Q3 | neighbours within 2 hops of a node (default: highest degree) | relationships connect the right nodes |
+| Q4 | GDS projection `network`: all nodes, `PIPE`/`PUMP`/`VALVE` undirected, weight `length_m` (default 0 for pumps and valves) | the graph can be analysed with GDS |
+| Q5 | Dijkstra from the nearest tank or reservoir to the junction with the highest demand | water can reach the largest consumer; path length in metres |
+| Q6 | WCC: components, components without a tank or reservoir | connectivity agrees with V15 |
+| Q7 | burst pipe: segment reachable through `PIPE` only (`apoc.path.subgraphNodes`), valves to close and pumps to stop on its boundary, demand cut off (default pipe: next to a valve, with the most boundary valves) | failure isolation with synthetic valves (G8) |
+| Q8 | betweenness, top 10 | critical nodes |
+
+- Q6 vs V15: after the queries the WCC count is compared with the number of components in `staging.int_components` (the model of V15) for the same run. When nothing is quarantined the counts must be equal (a mismatch exits with code 1); otherwise quarantine removes objects and can split components, so both numbers are printed without a verdict. A graph run different from the staging run is an error.
 
 ## 8. LLM layer
 

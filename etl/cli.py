@@ -370,9 +370,66 @@ def load_graph(
 
 
 @app.command()
-def queries() -> None:
+def queries(
+    out: Annotated[Path, typer.Option("--out", help="Markdown file with the results.")] = Path(
+        "reports/queries.md"
+    ),
+    param: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--param", help="Query parameter as name=value, e.g. pipe_id=114 (repeatable)."
+        ),
+    ] = None,
+) -> None:
     """Run demonstration queries Q1-Q8 and write reports/queries.md."""
-    _not_implemented("queries", 12)
+    import psycopg
+    from neo4j.exceptions import AuthError, ServiceUnavailable
+
+    from etl.queries import QueriesError, run_queries, text_table, v15_text, write_markdown
+
+    overrides: dict[str, str] = {}
+    for item in param or []:
+        name, sep, value = item.partition("=")
+        if not sep or not name.strip():
+            typer.secho(f"--param needs name=value, got '{item}'", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+        overrides[name.strip()] = value.strip()
+    try:
+        report = run_queries(get_settings(), overrides)
+    except QueriesError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except psycopg.OperationalError as exc:
+        typer.secho(
+            f"Cannot connect to PostGIS ({str(exc).splitlines()[0]}).",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+    except (ServiceUnavailable, AuthError) as exc:
+        typer.secho(f"Cannot connect to Neo4j ({exc}).", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Queries on run {report.run_id} ({report.network}):")
+    for r in report.results:
+        q = r.query
+        typer.secho(f"\n{q.name}: {q.title}", bold=True)
+        typer.echo(f"  {q.proves}")
+        if r.params:
+            typer.echo("  params: " + ", ".join(f"{k}={v}" for k, v in r.params.items()))
+        if r.error:
+            typer.secho(f"  ERROR: {r.error}", fg=typer.colors.RED)
+        else:
+            typer.echo(text_table(r.columns, r.rows))
+        if q.number == 6 and report.v15 is not None:
+            typer.secho(
+                v15_text(report.v15),
+                fg=typer.colors.GREEN if report.v15.ok else typer.colors.RED,
+            )
+    path = write_markdown(report, out)
+    typer.echo(f"\nWrote {path}")
+    if not report.ok:
+        typer.secho("Some queries or checks failed.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
 
 
 @app.command()

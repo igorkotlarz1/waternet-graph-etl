@@ -42,6 +42,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run hdised transform              # dbt: staging, rules V01-V16, quality gate, marts
 uv run hdised report                 # reports/<network>/run_<id>/: HTML, CSV, GeoPackage
 uv run hdised load-graph             # marts -> Neo4j (idempotent MERGE) + reconciliation
+uv run hdised queries                # Q1-Q8 from cypher/ -> terminal + reports/queries.md (needs APOC, GDS)
 ```
 
 ## Repository map

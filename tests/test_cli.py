@@ -45,7 +45,6 @@ def test_version():
 @pytest.mark.parametrize(
     "args",
     [
-        ["queries"],
         ["evaluate"],
         ["run-all"],
         ["ask", "how many tanks?"],

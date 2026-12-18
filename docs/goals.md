@@ -113,8 +113,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 ### Session 12: Queries Q1–Q8 `[Dec 7–13]` · G4, G8
 - **Goal**: `cypher/q1..q8.cypher` and `hdised queries` printing results to the terminal and to `reports/queries.md`.
 - **Acceptance criteria**:
-  - [ ] Every query runs on Net3 without errors and has a "what it proves" description.
-  - [ ] Q6 = component count from V15; Q7 returns a non-empty set of valves on data built with `--add-valves`.
+  - [x] Every query runs on Net3 without errors and has a "what it proves" description.
+  - [x] Q6 = component count from V15; Q7 returns a non-empty set of valves on data built with `--add-valves`.
 
 ### Session 13: Evaluation and run-all `[Dec 14–20]` · G1, G7
 - **Goal**: `hdised evaluate`, `hdised run-all`, end-to-end test.
