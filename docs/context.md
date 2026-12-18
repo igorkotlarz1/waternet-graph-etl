@@ -72,8 +72,14 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 - Relationship direction = EPANET reference direction. Analyses treat the graph as undirected.
 - Constraint: `FOR (n:Node) REQUIRE n.id IS UNIQUE`; indexes on relationship `id`.
 
-### validation.issues
-`run_id, rule_id, severity, object_type, object_id, details jsonb, geom`
+### validation.issues, validation.quarantine, marts (quality gate)
+Built by `hdised transform` after the rule tests (dbt models tagged `gate`, `dbt/models/validation/`, `dbt/models/marts/`):
+- `validation.issues`: `run_id, rule_id, severity, check_name, object_type (node|edge), object_id, line_no, details jsonb, geom` (EPSG:2180 or NULL). One row per finding; the model unions the `store_failures` table of every test with `meta.rule_id` (row tests V01–V05: `object_id` = node/edge ID, `line_no` = CSV row, `details` = column and value; singular tests V06–V16 as returned). A missing ID (V02) gives `object_id` NULL.
+- `validation.quarantine`: `run_id, object_type, object_id, reason, rule_ids text[], related_nodes text[]`; `reason` is `error` (ERROR findings; all copies of a duplicated ID) or `endpoint_quarantined` (an edge whose end node is quarantined or missing).
+- `marts.graph_nodes`: `run_id, node_id, node_type, label (Junction|Tank|Reservoir), elevation_m, base_demand_lps, x, y, has_warning, warning_rules text[], geom`.
+- `marts.graph_edges`: `run_id, edge_id, edge_type, from_node, to_node, length_m, diameter_mm, roughness, status, valve_type, has_warning, warning_rules text[], geom_wkt, geom`.
+- Gate tests (tag `gate`, not rules): unique and non-null IDs and geometry in marts, labels and edge types from the dictionary, both end nodes of every mart edge in `graph_nodes`, one quarantine row per object. A failure is a pipeline bug and stops `transform`.
+- `hdised report` writes `reports/<network>/run_<id>/report.html` (gate summary, per-rule summary, findings, quarantine), `issues.csv` and `issues.gpkg` (layers `node_issues`, `edge_issues`, `quarantine_nodes`, `quarantine_edges`, EPSG:2180).
 
 ## 5. Validation rule catalog
 
@@ -96,7 +102,7 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 | V15 | every connected component has a supply source | `int_components` (recursive CTE, edges undirected, status ignored); every node of a sourceless component reported | ERROR |
 | V16 | no elevation outliers | junctions with ≥ 2 junction neighbours: deviation from the neighbour median > max(3 × 1.4826 × MAD, 25 m) and a local maximum | WARNING |
 
-Quality gate: an object with an `ERROR` → `validation.quarantine`, not loaded into `marts`. `WARNING` → loaded with `has_warning = true`.
+Quality gate: an object with an `ERROR` → `validation.quarantine`, not loaded into `marts`; an edge whose end node is quarantined follows it (`endpoint_quarantined`). `WARNING` → loaded with `has_warning = true` and `warning_rules`.
 
 ## 6. Error injector
 

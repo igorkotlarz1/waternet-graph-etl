@@ -39,7 +39,8 @@ uv run hdised doctor                 # connectivity check
 uv run hdised run-all --network Net3 # full pipeline
 uv run pytest -q                     # tests
 uv run ruff check . && uv run ruff format --check .
-uv run hdised transform              # dbt seed + run + test: staging + rules V01-V16
+uv run hdised transform              # dbt: staging, rules V01-V16, quality gate, marts
+uv run hdised report                 # reports/<network>/run_<id>/: HTML, CSV, GeoPackage
 ```
 
 ## Repository map

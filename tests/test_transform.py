@@ -4,7 +4,6 @@ import os
 import re
 import shutil
 import time
-import uuid
 
 import psycopg
 import pytest
@@ -14,8 +13,6 @@ from typer.testing import CliRunner
 
 from etl import cli
 from etl.config import Settings
-from etl.extract import GeorefOptions, extract
-from etl.inject import inject
 from etl.load_raw import load_raw, resolve_source
 from etl.transform import DBT_DIR, _pg_env, dbt_args, transform
 
@@ -95,43 +92,6 @@ def test_dbt_args_and_env_are_scoped(monkeypatch):
 
 
 # --- with PostGIS (skipped when it is not reachable) ------------------------------------
-
-
-@pytest.fixture(scope="module")
-def data_dirs(tmp_path_factory):
-    root = tmp_path_factory.mktemp("data")
-    raw, injected = root / "raw", root / "injected"
-    extract("Net3", raw, GeorefOptions(358900.0, 506500.0), root / "out")
-    inject("Net3", 42, 0.05, None, raw, injected, valves=0.2)
-    return raw, injected
-
-
-@pytest.fixture(scope="module")
-def warehouse():
-    """A throwaway PostGIS database with the warehouse schemas."""
-    base = Settings(_env_file=None)
-    try:
-        admin = psycopg.connect(base.pg_conninfo, autocommit=True, connect_timeout=3)
-    except psycopg.OperationalError:
-        pytest.skip("PostGIS is not reachable (start it with `docker compose up -d`)")
-    name = f"hdised_test_{uuid.uuid4().hex[:8]}"
-    with admin:
-        admin.execute(f"CREATE DATABASE {name}")
-    settings = base.model_copy(update={"pg_db": name})
-    with psycopg.connect(settings.pg_conninfo, autocommit=True) as conn:
-        conn.execute("CREATE EXTENSION postgis")
-    yield settings
-    with psycopg.connect(base.pg_conninfo, autocommit=True) as admin:
-        admin.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
-
-
-@pytest.fixture(scope="module")
-def runs(warehouse, data_dirs):
-    raw, injected = data_dirs
-    with psycopg.connect(warehouse.pg_conninfo, autocommit=True) as conn:
-        clean = load_raw(conn, resolve_source("Net3", None, None, raw, injected)).run_id
-        dirty = load_raw(conn, resolve_source("Net3", 42, None, raw, injected)).run_id
-    return clean, dirty
 
 
 def test_clean_net3_has_no_violations(warehouse, runs):

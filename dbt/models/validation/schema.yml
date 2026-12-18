@@ -1,0 +1,17 @@
+# Quality gate inputs (Session 10), built after `dbt test` (tag gate, etl/transform.py).
+version: 2
+models:
+- name: issues
+  description: >
+    One row per finding of a validation rule (tests with meta.rule_id) in the selected run:
+    run_id, rule_id, severity, check_name (dbt test name), object_type (node or edge),
+    object_id, line_no (CSV row, row tests only), details (jsonb), geom (EPSG:2180).
+- name: quarantine
+  description: >
+    Objects held back from marts: reason 'error' (rule_ids with ERROR findings) or
+    'endpoint_quarantined' (edge whose end node is quarantined or missing; related_nodes).
+  data_tests:
+  - unique:
+      name: gate_quarantine_unique_object
+      config: {tags: ['gate']}
+      arguments: {column_name: "object_type || ':' || object_id"}

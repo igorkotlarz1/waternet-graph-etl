@@ -46,6 +46,17 @@ models:
     intermediate:
       +schema: staging
       +materialized: table
+    # Quality gate (Session 10): built after `dbt test` (tag gate, see etl/transform.py).
+    validation:
+      +schema: validation
+      +materialized: table
+      +tags: ['gate']
+    marts:
+      +schema: marts
+      +materialized: table
+      +tags: ['gate']
+      +indexes:
+        - {columns: ["geom"], type: gist}
 
 seeds:
   hdised:
