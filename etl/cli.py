@@ -141,8 +141,14 @@ def inject(
         str | None, typer.Option(help="Comma-separated error types (default: all).")
     ] = None,
     add_valves: Annotated[
-        bool, typer.Option("--add-valves", help="Add synthetic isolation valves.")
-    ] = False,
+        float,
+        typer.Option(
+            "--add-valves",
+            min=0.0,
+            max=1.0,
+            help="Share of pipes that get a synthetic isolation valve (0 = none).",
+        ),
+    ] = 0.0,
     raw_dir: Annotated[
         Path, typer.Option("--raw-dir", help="Root of the clean extracted networks.")
     ] = Path("data/raw"),
@@ -151,14 +157,15 @@ def inject(
         typer.Option("--out-dir", help="Output root; files go to <out-dir>/<network>/<seed>/."),
     ] = Path("data/injected"),
 ) -> None:
-    """Inject synthetic errors into an extracted network and write ground_truth.csv."""
-    if add_valves:
-        _not_implemented("inject --add-valves", 5)
+    """Inject synthetic errors into an extracted network and write ground_truth.csv.
+
+    Use `--types none` for a clean copy, e.g. with `--add-valves` only.
+    """
     from etl.inject import InjectError
     from etl.inject import inject as run_inject
 
     try:
-        result = run_inject(network, seed, rate, types, raw_dir, out_dir)
+        result = run_inject(network, seed, rate, types, raw_dir, out_dir, add_valves)
     except InjectError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
@@ -166,8 +173,10 @@ def inject(
     truth = result.ground_truth
     typer.echo(f"Network {result.network}, seed {result.seed}, rate {rate}")
     for (error_type, rule), group in truth.groupby(["error_type", "expected_rule"], sort=False):
-        typer.echo(f"  {error_type:<18} {rule}  {len(group)}")
-    typer.echo(f"  total              {len(truth)}")
+        typer.echo(f"  {error_type:<22} {rule:<8} {len(group)}")
+    typer.echo(f"  {'total':<31} {len(truth)}")
+    if result.valves:
+        typer.echo(f"  {'isolation valves':<31} {len(result.valves)} (not errors, no ground truth)")
     typer.secho(f"Wrote {result.out_dir}", fg=typer.colors.GREEN)
 
 

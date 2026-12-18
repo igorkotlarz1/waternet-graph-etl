@@ -66,8 +66,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: remaining error types and synthetic isolation valves.
 - **Scope**: dangling pipe, disconnected fragment (bridge removal), crossing without a node, invalid attributes, broken reference; `--add-valves` option.
 - **Acceptance criteria**:
-  - [ ] All 10 types from `context.md` §6 work and have tests.
-  - [ ] A removed bridge really creates a new component (verified in tests).
+  - [x] All 10 types from `context.md` §6 work and have tests.
+  - [x] A removed bridge really creates a new component (verified in tests).
 
 ### Session 6: Raw load `[Nov 16–22]` · G1
 - **Goal**: `hdised load-raw` loads CSVs into `raw.nodes` and `raw.edges`.

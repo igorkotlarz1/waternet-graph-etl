@@ -95,20 +95,22 @@ Quality gate: an object with an `ERROR` → `validation.quarantine`, not loaded 
 
 ## 6. Error injector
 
-Parameters: `--rate` (share of objects **per error type**, at least 1: `max(1, round(rate × pool))`, pool = all nodes or all pipes), `--seed`, `--types`. Input is the clean extracted network in `data/raw/<network>/`; output goes to `data/injected/<network>/<seed>/` (`nodes.csv`, `edges.csv`, `ground_truth.csv`, `params.json`). Each change → one row in `ground_truth.csv` (`object_type, object_id, error_type, expected_rule, details`). An object receives at most one error. The same seed gives byte-identical output.
+Parameters: `--rate` (share of objects **per error type**, at least 1: `max(1, round(rate × pool))`, pool = all nodes or all pipes of the clean network), `--seed`, `--types` (`none` = no errors), `--add-valves` (share of pipes that get a synthetic isolation valve, default 0). Input is the clean extracted network in `data/raw/<network>/`; output goes to `data/injected/<network>/<seed>/` (`nodes.csv`, `edges.csv`, `ground_truth.csv`, `params.json`). Each change → one row in `ground_truth.csv` (`object_type, object_id, error_type, expected_rule, details`). An object receives at most one error. The same seed gives byte-identical output. Graph-based types (dangling pipe, disconnected fragment, crossing) re-check their candidates after every change.
 
 | Error | How | Rule |
 |---|---|---|
 | duplicate node | copy with a new ID shifted by < 0.1 m | V09 |
 | duplicate record | repeated row with the same ID | V01 |
 | geometry gap | pipe endpoint shifted by 0.6–5 m (pipes ≥ 100 m, so V08 is not triggered too) | V07 |
-| dangling pipe | pipe shortened before the target node | V13 |
-| disconnected fragment | removal of a bridge edge | V15 |
+| dangling pipe | one end detached: the pipe stops 0.2–0.9 m short of its node, at a new degree-1 node (geometry and `length_m` shortened, so V07/V08 are not triggered); only pipes that are not bridges | V13 |
+| disconnected fragment | removal of a bridge pipe whose cut-off side has no reservoir or tank; `details.cut_off_nodes` lists that side | V15 |
 | length mismatch | `length_m` × 0.5 or × 3 | V08 |
-| crossing without a node | added pipe crossing an existing one | V14 |
-| invalid attributes | negative diameter, unknown type, empty `to_node` | V02–V04 |
-| broken reference | `to_node` pointing to a non-existent node | V05 |
+| crossing without a node | added straight pipe between two junctions of the same component, crossing an existing pipe and keeping ≥ 1 m from every other node | V14 |
+| invalid attributes | one per pipe, at random: negative diameter (V04), unknown `edge_type` `CONDUIT` (V03), empty `to_node` (V02); `expected_rule` is set per row | V02–V04 |
+| broken reference | `to_node` pointing to a non-existent node (`<id>_missing`), geometry unchanged | V05 |
 | self-loop | `to_node` set to `from_node`, geometry unchanged (may also trigger V07) | V11 |
+
+Synthetic isolation valves (`--add-valves`, for Q7) are part of the clean network, not errors: they are added before the errors and have no ground-truth rows (their IDs are listed in `params.json`). A valve is a 3 m `VALVE` edge (`TCV`, OPEN) from a junction to a new junction where the shortened pipe continues; 3 m keeps the pipe end outside V13's 1 m tolerance.
 
 Evaluation: precision, recall and F1 per rule. The clean network is the false-positive test (0 ERROR findings).
 
