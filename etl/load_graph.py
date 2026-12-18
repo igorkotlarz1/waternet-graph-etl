@@ -7,13 +7,15 @@ Graph model (CLAUDE.md invariant 2): every node is `:Node` plus one of `:Junctio
 The load is idempotent (invariant 6):
 
 1. uniqueness constraints on `Node.id` and on the `id` of each relationship type;
-2. relationships of any other run, or no longer in marts as (type, id, ends), are deleted;
+2. in one transaction: every relationship not in marts as (type, id, ends) for this run
+   is deleted (the Neo4j database holds only the network graph);
 3. nodes are written with `MERGE (n:Node {id})` in batches; the type label is set and
    the other type labels removed;
 4. relationships are written with `MERGE (a)-[r:TYPE {id}]->(b)` in batches;
-5. nodes of any other run, or no longer in marts, are deleted (`DETACH DELETE`);
-6. reconciliation compares Neo4j with `marts`: counts per label and relationship type,
-   total length per relationship type and the number of connected components.
+5. every node that is not a `:Node` of this run in marts is deleted (`DETACH DELETE`);
+6. reconciliation compares Neo4j with `marts`: counts per label and relationship type and
+   in total, length per relationship type and the number of connected components. A
+   mismatch rolls the transaction back, so Neo4j keeps the previous graph.
 
 Only `marts` is read (invariant 3); PostGIS is never changed. The loader uses plain
 Cypher, without APOC or GDS.
@@ -47,10 +49,10 @@ from marts.graph_edges
 order by edge_id
 """
 RUN_SQL = """
-select coalesce((select min(run_id) from marts.graph_nodes),
-                (select min(run_id) from marts.graph_edges)),
-       (select count(distinct run_id) from marts.graph_nodes)
-     + (select count(distinct run_id) from marts.graph_edges)
+select min(run_id), count(distinct run_id)
+from (select run_id from marts.graph_nodes
+      union all
+      select run_id from marts.graph_edges) as r
 """
 
 
@@ -126,7 +128,7 @@ def read_marts(settings: Settings, expected_run: int | None = None) -> MartsGrap
             raise LoadGraphError("marts does not exist: run `hdised transform` first.") from exc
         if run_id is None:
             raise LoadGraphError("marts is empty: run `hdised transform` first.")
-        if n_runs > 2:
+        if n_runs > 1:
             raise LoadGraphError("marts holds more than one run; rebuild it with `transform`.")
         run_id = int(run_id)
         if expected_run is not None and expected_run != run_id:
@@ -205,6 +207,10 @@ def _driver(settings: Settings):
     return GraphDatabase.driver(settings.neo4j_uri, auth=auth)
 
 
+def _edge_key(rel: str, edge_id: str, from_node: str, to_node: str) -> str:
+    return f"{rel}|{edge_id}|{from_node}|{to_node}"
+
+
 def _batches(rows: list[dict], size: int) -> Iterator[list[dict]]:
     for start in range(0, len(rows), size):
         yield rows[start : start + size]
@@ -221,7 +227,7 @@ def ensure_constraints(session) -> None:
         ).consume()
 
 
-def _write_nodes(session, nodes: list[dict], batch_size: int) -> dict[str, int]:
+def _write_nodes(tx, nodes: list[dict], batch_size: int) -> dict[str, int]:
     written: dict[str, int] = {}
     for label in NODE_LABELS:
         rows = [n for n in nodes if n["label"] == label]
@@ -235,12 +241,12 @@ def _write_nodes(session, nodes: list[dict], batch_size: int) -> dict[str, int]:
             f"REMOVE n:{others}"
         )
         for batch in _batches(rows, batch_size):
-            session.run(query, rows=batch, srid=CARTESIAN_SRID).consume()
+            tx.run(query, rows=batch, srid=CARTESIAN_SRID).consume()
         written[label] = len(rows)
     return written
 
 
-def _write_edges(session, edges: list[dict], batch_size: int) -> dict[str, int]:
+def _write_edges(tx, edges: list[dict], batch_size: int) -> dict[str, int]:
     written: dict[str, int] = {}
     for rel in EDGE_TYPES:
         rows = [e for e in edges if e["type"] == rel]
@@ -251,36 +257,35 @@ def _write_edges(session, edges: list[dict], batch_size: int) -> dict[str, int]:
             "SET r += row.props"
         )
         for batch in _batches(rows, batch_size):
-            session.run(query, rows=batch).consume()
+            tx.run(query, rows=batch).consume()
         written[rel] = len(rows)
     return written
 
 
-def _edge_key(rel: str, edge_id: str, from_node: str, to_node: str) -> str:
-    return f"{rel}|{edge_id}|{from_node}|{to_node}"
+def _delete_stale_edges(tx, run_id: int, edges: list[dict]) -> int:
+    """Delete every relationship that is not in marts as (type, id, from, to) for this run.
 
-
-def _delete_stale_edges(session, run_id: int, edges: list[dict]) -> int:
-    """Delete relationships of other runs, and of this run whose ends or type changed."""
-    deleted = session.run(
-        "MATCH ()-[r:PIPE|PUMP|VALVE]->() WHERE r.run_id IS NULL OR r.run_id <> $run "
+    The Neo4j database holds only the network graph, so relationships of any other type
+    or run, and relationships without an id, are removed as well.
+    """
+    wanted = [_edge_key(e["type"], e["id"], e["from"], e["to"]) for e in edges]
+    return tx.run(
+        "MATCH (a)-[r]->(b) "
+        "WHERE r.run_id IS NULL OR r.run_id <> $run "
+        "   OR r.id IS NULL OR a.id IS NULL OR b.id IS NULL "
+        "   OR NOT type(r) + '|' + r.id + '|' + a.id + '|' + b.id IN $wanted "
         "DELETE r RETURN count(r) AS n",
         run=run_id,
-    ).single()["n"]
-    wanted = [_edge_key(e["type"], e["id"], e["from"], e["to"]) for e in edges]
-    deleted += session.run(
-        "MATCH (a)-[r:PIPE|PUMP|VALVE]->(b) "
-        "WHERE NOT type(r) + '|' + r.id + '|' + a.id + '|' + b.id IN $wanted "
-        "DELETE r RETURN count(r) AS n",
         wanted=wanted,
     ).single()["n"]
-    return deleted
 
 
-def _delete_stale_nodes(session, run_id: int, nodes: list[dict]) -> int:
-    """Delete nodes of other runs, and of this run that are no longer in marts."""
-    return session.run(
-        "MATCH (n:Node) WHERE n.run_id IS NULL OR n.run_id <> $run OR NOT n.id IN $ids "
+def _delete_stale_nodes(tx, run_id: int, nodes: list[dict]) -> int:
+    """Delete every node that is not a `:Node` of this run listed in marts."""
+    return tx.run(
+        "MATCH (n) "
+        "WHERE NOT n:Node OR n.run_id IS NULL OR n.run_id <> $run "
+        "   OR n.id IS NULL OR NOT n.id IN $ids "
         "DETACH DELETE n RETURN count(n) AS n",
         run=run_id,
         ids=[n["id"] for n in nodes],
@@ -309,45 +314,40 @@ def count_components(node_ids: Iterable[str], edges: Iterable[tuple[str, str]]) 
     return len({find(n) for n in parent})
 
 
-def _graph_from_neo4j(session) -> tuple[dict, dict, dict, list[str], list[tuple[str, str]]]:
+def _graph_from_neo4j(tx) -> tuple[dict, dict, dict, list[str], list[tuple[str, str]]]:
     labels = {
-        label: session.run(f"MATCH (n:Node:{label}) RETURN count(n) AS n").single()["n"]
+        label: tx.run(f"MATCH (n:Node:{label}) RETURN count(n) AS n").single()["n"]
         for label in NODE_LABELS
     }
-    labels["Node"] = session.run("MATCH (n:Node) RETURN count(n) AS n").single()["n"]
     counts: dict[str, int] = {}
     lengths: dict[str, float] = {}
     for rel in EDGE_TYPES:
-        rec = session.run(
+        rec = tx.run(
             f"MATCH ()-[r:{rel}]->() RETURN count(r) AS n, sum(coalesce(r.length_m, 0.0)) AS s"
         ).single()
         counts[rel], lengths[rel] = rec["n"], float(rec["s"])
-    node_ids = [r["id"] for r in session.run("MATCH (n:Node) RETURN n.id AS id")]
+    # whole database: anything that is not in marts must show up here
+    node_ids = [r["id"] for r in tx.run("MATCH (n) RETURN elementId(n) AS id")]
     pairs = [
         (r["a"], r["b"])
-        for r in session.run(
-            "MATCH (a:Node)-[r:PIPE|PUMP|VALVE]->(b:Node) RETURN a.id AS a, b.id AS b"
-        )
+        for r in tx.run("MATCH (a)-[r]->(b) RETURN elementId(a) AS a, elementId(b) AS b")
     ]
     return labels, counts, lengths, node_ids, pairs
 
 
-def _reconcile(session, marts: MartsGraph) -> Reconciliation:
-    labels, counts, lengths, node_ids, pairs = _graph_from_neo4j(session)
+def _reconcile(tx, marts: MartsGraph) -> Reconciliation:
+    labels, counts, lengths, node_ids, pairs = _graph_from_neo4j(tx)
     rec = Reconciliation(run_id=marts.run_id)
     for label in NODE_LABELS:
         expected = sum(1 for n in marts.nodes if n["label"] == label)
         rec.checks.append(Check(f"nodes :{label}", expected, labels[label]))
-    rec.checks.append(Check("nodes :Node (total)", len(marts.nodes), labels["Node"]))
+    rec.checks.append(Check("nodes (total)", len(marts.nodes), len(node_ids)))
     for rel in EDGE_TYPES:
         rows = [e for e in marts.edges if e["type"] == rel]
         rec.checks.append(Check(f"relationships :{rel}", len(rows), counts[rel]))
         total = sum(e["props"]["length_m"] or 0.0 for e in rows)
-        rec.checks.append(
-            Check(
-                f"length_m sum :{rel}", round(total, 3), round(lengths[rel], 3), LENGTH_TOLERANCE_M
-            )
-        )
+        rec.checks.append(Check(f"length_m sum :{rel}", total, lengths[rel], LENGTH_TOLERANCE_M))
+    rec.checks.append(Check("relationships (total)", len(marts.edges), len(pairs)))
     pg_components = count_components(
         (n["id"] for n in marts.nodes), ((e["from"], e["to"]) for e in marts.edges)
     )
@@ -361,7 +361,7 @@ def reconcile(settings: Settings, marts: MartsGraph | None = None) -> Reconcilia
     """Compare the current Neo4j graph with `marts` (no changes to either side)."""
     marts = marts or read_marts(settings)
     with _driver(settings) as driver, driver.session() as session:
-        return _reconcile(session, marts)
+        return session.execute_read(_reconcile, marts)
 
 
 # --- entry point ---------------------------------------------------------------------
@@ -370,20 +370,38 @@ def reconcile(settings: Settings, marts: MartsGraph | None = None) -> Reconcilia
 def load_graph(
     settings: Settings, expected_run: int | None = None, batch_size: int = BATCH_SIZE
 ) -> LoadResult:
-    """Load `marts` into Neo4j (idempotent) and reconcile; raise on any mismatch."""
+    """Load `marts` into Neo4j (idempotent) and reconcile; raise on any mismatch.
+
+    The data changes and the reconciliation run in one transaction: a failed batch or a
+    reconciliation mismatch rolls back, and Neo4j keeps the previous graph.
+    """
+    from neo4j.exceptions import ClientError
+
     if batch_size < 1:
         raise ValueError("batch_size must be positive")
     marts = read_marts(settings, expected_run)
     with _driver(settings) as driver:
         driver.verify_connectivity()
         with driver.session() as session:
-            ensure_constraints(session)
-            deleted_edges = _delete_stale_edges(session, marts.run_id, marts.edges)
-            nodes = _write_nodes(session, marts.nodes, batch_size)
-            edges = _write_edges(session, marts.edges, batch_size)
-            deleted_nodes = _delete_stale_nodes(session, marts.run_id, marts.nodes)
-            reconciliation = _reconcile(session, marts)
-    result = LoadResult(
+            try:
+                ensure_constraints(session)
+            except ClientError as exc:
+                raise LoadGraphError(
+                    f"Cannot create the uniqueness constraints ({exc.message}). The graph "
+                    "holds duplicate ids from a load without constraints: clear it with "
+                    "`MATCH (n) DETACH DELETE n` and run `hdised load-graph` again."
+                ) from exc
+            with session.begin_transaction() as tx:
+                deleted_edges = _delete_stale_edges(tx, marts.run_id, marts.edges)
+                nodes = _write_nodes(tx, marts.nodes, batch_size)
+                edges = _write_edges(tx, marts.edges, batch_size)
+                deleted_nodes = _delete_stale_nodes(tx, marts.run_id, marts.nodes)
+                reconciliation = _reconcile(tx, marts)
+                if not reconciliation.ok:
+                    tx.rollback()
+                    raise ReconciliationError(reconciliation)
+                tx.commit()
+    return LoadResult(
         run_id=marts.run_id,
         network=marts.network,
         nodes=nodes,
@@ -392,6 +410,3 @@ def load_graph(
         deleted_edges=deleted_edges,
         reconciliation=reconciliation,
     )
-    if not reconciliation.ok:
-        raise ReconciliationError(reconciliation)
-    return result

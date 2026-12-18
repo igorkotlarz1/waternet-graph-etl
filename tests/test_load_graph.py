@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from etl import cli
 from etl.load_graph import (
+    Check,
     LoadGraphError,
     ReconciliationError,
     count_components,
@@ -31,6 +32,12 @@ def test_count_components():
     assert count_components(["a", "b", "c", "d"], [("a", "b"), ("c", "b")]) == 2
     # direction, parallel edges and self-loops do not matter
     assert count_components(["a", "b"], [("b", "a"), ("a", "b"), ("a", "a")]) == 1
+
+
+def test_length_check_compares_unrounded_sums():
+    # rounding both sums first would put them 0.001 apart and fail a matching graph
+    assert Check("length", 12345.67749999, 12345.67750001, 0.001).ok
+    assert not Check("length", 12345.0, 12345.0011, 0.001).ok
 
 
 # --- fixtures -------------------------------------------------------------------------
@@ -234,6 +241,64 @@ def test_cli_load_graph_exits_1_on_reconciliation_mismatch(graph, runs, monkeypa
     with pytest.raises(ReconciliationError) as exc:
         load_graph(settings)
     assert not exc.value.reconciliation.ok
+    # the failed load was rolled back: the graph is still empty
+    assert graph[1].execute_query("MATCH (n) RETURN count(n) AS n").records[0]["n"] == 0
+
+
+def test_failed_load_keeps_the_previous_graph(graph, runs, monkeypatch):
+    settings, driver = graph
+    clean, dirty = runs
+    transform(settings, clean)
+    load_graph(settings)
+    snap = _snapshot(driver)
+
+    import etl.load_graph as lg
+
+    real = lg._write_edges
+    monkeypatch.setattr(lg, "_write_edges", lambda tx, edges, size: real(tx, edges[1:], size))
+    transform(settings, dirty)
+    with pytest.raises(ReconciliationError):
+        load_graph(settings)
+    assert _snapshot(driver) == snap  # still the clean run, nothing half-loaded
+
+
+def test_reload_removes_objects_outside_the_model(graph, runs):
+    settings, driver = graph
+    clean, _ = runs
+    transform(settings, clean)
+    load_graph(settings)
+    snap = _snapshot(driver)
+    driver.execute_query(
+        "CREATE (:Junction {id: 'label-only', run_id: $run}), (:Node:Junction {run_id: $run}), "
+        "(:Note {text: 'hello'})",
+        run=clean,
+    )
+    driver.execute_query(
+        "MATCH (a:Node), (b:Node) WHERE a.id < b.id WITH a, b LIMIT 1 "
+        "CREATE (a)-[:NEAR {run_id: $run}]->(b), (a)-[:PIPE {run_id: $run}]->(b)",
+        run=clean,
+    )
+    rec = reconcile(settings)
+    failed = {c.name for c in rec.checks if not c.ok}
+    assert {"nodes (total)", "relationships (total)"} <= failed
+
+    result = load_graph(settings)
+    assert result.deleted_nodes == 3 and result.deleted_edges == 2
+    assert _snapshot(driver) == snap
+
+
+def test_load_graph_refuses_marts_with_two_runs(graph, runs):
+    settings, _ = graph
+    clean, dirty = runs
+    transform(settings, clean)
+    with psycopg.connect(settings.pg_conninfo, autocommit=True) as conn:
+        conn.execute(
+            "update marts.graph_edges set run_id = %s "
+            "where edge_id = (select min(edge_id) from marts.graph_edges)",
+            (dirty,),
+        )
+    with pytest.raises(LoadGraphError, match="more than one run"):
+        load_graph(settings)
 
 
 def test_load_graph_checks_the_expected_run(graph, runs, monkeypatch):

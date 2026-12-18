@@ -329,7 +329,7 @@ def load_graph(
 ) -> None:
     """Load the `marts` schema into Neo4j and reconcile against PostGIS."""
     import psycopg
-    from neo4j.exceptions import AuthError, ServiceUnavailable
+    from neo4j.exceptions import AuthError, Neo4jError, ServiceUnavailable
 
     from etl.load_graph import LoadGraphError, ReconciliationError
     from etl.load_graph import load_graph as run_load
@@ -352,6 +352,11 @@ def load_graph(
         raise typer.Exit(code=1) from exc
     except (ServiceUnavailable, AuthError) as exc:
         typer.secho(f"Cannot connect to Neo4j ({exc}).", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except Neo4jError as exc:
+        typer.secho(
+            f"Neo4j error, the graph was not changed ({exc}).", fg=typer.colors.RED, err=True
+        )
         raise typer.Exit(code=1) from exc
     typer.echo(f"Loaded run {result.run_id} ({result.network}) into Neo4j:")
     typer.echo("  nodes: " + ", ".join(f"{n} :{k}" for k, n in result.nodes.items()))
