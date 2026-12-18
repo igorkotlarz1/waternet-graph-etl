@@ -368,6 +368,38 @@ def test_add_valves_keeps_a_clean_connected_network(clean):
         assert pts[v.from_node].distance(shapely.Point(pipe_line.coords[0])) > 1.0
 
 
+def test_valve_follows_a_bend_in_the_first_metres():
+    nodes = pd.DataFrame(
+        {
+            "node_id": ["A", "B"],
+            "node_type": ["JUNCTION", "JUNCTION"],
+            "elevation_m": [10.0, 12.0],
+            "base_demand_lps": [0.0, 0.0],
+            "geom_wkt": ["POINT (0 0)", "POINT (1 30)"],
+        }
+    )
+    edges = pd.DataFrame(
+        {
+            "edge_id": ["P"],
+            "edge_type": ["PIPE"],
+            "from_node": ["A"],
+            "to_node": ["B"],
+            "length_m": [31.0],
+            "length_m_epanet": [31.0],
+            "diameter_mm": [150.0],
+            "roughness": [100.0],
+            "status": ["OPEN"],
+            "valve_type": [None],
+            "geom_wkt": ["LINESTRING (0 0, 1 0, 1 30)"],
+        }
+    )
+    _, out_edges, _ = inject_frames(nodes, edges, 1, 0.05, "none", valves=1.0)
+    valve = out_edges[out_edges.edge_type == "VALVE"].iloc[0]
+    line = shapely.from_wkt(valve.geom_wkt)
+    assert list(line.coords) == [(0, 0), (1, 0), (1, 2)]  # follows the bend, no shortcut
+    assert line.length == pytest.approx(VALVE_OFFSET)
+
+
 def test_add_valves_with_errors_and_params(raw_dir, tmp_path):
     result = inject("Net3", 6, 0.05, None, raw_dir, tmp_path, valves=0.1)
     params = json.loads((result.out_dir / "params.json").read_text())

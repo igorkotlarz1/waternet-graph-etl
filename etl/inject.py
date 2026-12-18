@@ -509,8 +509,9 @@ def add_valves(
         i = edges.index[edges.edge_id == pipe_id][0]
         row = edges.loc[i]
         line = shapely.from_wkt(row.geom_wkt)
-        split = substring(line, 0, VALVE_OFFSET).coords[-1]
-        split = (round(split[0], COORD_DECIMALS), round(split[1], COORD_DECIMALS))
+        head = list(substring(line, 0, VALVE_OFFSET).coords)  # keeps bends in the first 3 m
+        split = (round(head[-1][0], COORD_DECIMALS), round(head[-1][1], COORD_DECIMALS))
+        head[-1] = split
         junction = f"{pipe_id}_v"
         while junction in taken_nodes:
             junction += "x"
@@ -543,7 +544,7 @@ def add_valves(
                 "roughness": None,
                 "status": "OPEN",
                 "valve_type": VALVE_TYPE,
-                "geom_wkt": _wkt(LineString([line.coords[0], split])),
+                "geom_wkt": _wkt(LineString(head)),
             }
         )
         edges.at[i, "from_node"] = junction
