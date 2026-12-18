@@ -61,7 +61,12 @@ PostGIS schemas: `raw` (data as received) → `staging` (types, SRID, `ST_MakeVa
 ### edges.csv
 `edge_id` text PK · `edge_type` PIPE|PUMP|VALVE · `from_node`, `to_node` text FK · `length_m` (geometric length of pipes, null for pumps and valves) · `length_m_epanet` (original EPANET length, pipes only) · `diameter_mm` · `roughness` · `status` OPEN|CLOSED|CV · `valve_type` (null for pipes) · `geom_wkt` LINESTRING (2180)
 
-### Neo4j graph
+### raw schema (PostGIS)
+`hdised load-raw` (`etl/load_raw.py`, DDL in `etl/sql/raw.sql`) loads one CSV pair per run, in one transaction:
+- `raw.runs`: `run_id` bigint identity PK, `loaded_at`, `network`, `seed` (null = clean), `source_dir`, `nodes_rows`, `edges_rows`, `nodes_sha256`, `edges_sha256`, `params` jsonb (`params.json` of an injected dataset).
+- `raw.nodes`, `raw.edges`: `run_id` FK, `line_no` (data row number in the CSV) and the CSV columns above, **all as text**, no keys. The raw layer accepts every row as received (duplicate IDs, unknown types, empty fields arrive as NULL); casting, geometry and validation happen in dbt `staging`. Runs are only appended, never updated.
+
+
 - `(:Node:Junction|Tank|Reservoir {id, elevation_m, base_demand_lps, location: point({x, y, crs:'cartesian'}), run_id, has_warning})`
 - `[:PIPE {id, length_m, diameter_mm, roughness, status, geom_wkt, run_id, has_warning}]`, `[:PUMP {id, status, ...}]`, `[:VALVE {id, valve_type, status, ...}]`
 - Relationship direction = EPANET reference direction. Analyses treat the graph as undirected.

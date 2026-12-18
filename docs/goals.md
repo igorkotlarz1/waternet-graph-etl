@@ -73,8 +73,8 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 - **Goal**: `hdised load-raw` loads CSVs into `raw.nodes` and `raw.edges`.
 - **Scope**: `etl/load_raw.py` (`COPY` via psycopg, `run_id` column, `raw.runs` table with run metadata).
 - **Acceptance criteria**:
-  - [ ] Reloading with a new `run_id` does not mix data from different runs.
-  - [ ] Data in `raw` is identical to the CSVs (count and checksum test).
+  - [x] Reloading with a new `run_id` does not mix data from different runs.
+  - [x] Data in `raw` is identical to the CSVs (count and checksum test).
 
 ### Session 7: dbt staging and rules V01–V05 `[Nov 23 – Dec 6]` · G2
 - **Goal**: dbt project, staging models, attribute rules.

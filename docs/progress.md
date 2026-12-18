@@ -11,14 +11,22 @@
 | 3 | done (QGIS check pending) | 2026-12-17 |
 | 4 | done | 2026-12-17 |
 | 5 | done | 2026-12-18 |
-| 6 | to do | |
+| 6 | done | 2026-12-18 |
+| 7 | to do | |
 
 ## Later
 
 - Net3 pipes `20`, `40`, `50` (tank connections) have roughness 199 and diameter 2514.6 mm, outside the V04 ranges (roughness 50–150, DN 20–2000 mm). Before Session 7, decide whether to widen the V04 ranges or treat them as known exceptions, otherwise clean Net3 will not reach 0 violations.
+- Staging (Session 7) must pick one `run_id` (default: the latest in `raw.runs`); old runs are never deleted by the ETL, so a cleanup command may be useful later.
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 6: Raw load (2026-12-18)
+- Done: `etl/load_raw.py` and `etl/sql/raw.sql`: `raw.runs` (bigint identity `run_id`, network, seed, source directory, row counts, SHA-256 of both files, `params` jsonb) and `raw.nodes` / `raw.edges` (all CSV columns as text plus `run_id` and `line_no`). `hdised load-raw --network Net3 [--seed N] [--source DIR]` creates the tables if needed, checks the CSV headers, and loads both files in one transaction via psycopg `COPY` (temporary table numbering the rows, then insert with the `run_id`). Without `--seed` it reads `data/raw/<network>/`, with it `data/injected/<network>/<seed>/` (metadata from `params.json`).
+- Decisions (brief accepted as recommended): text columns in `raw` (types and geometry come in dbt staging, invalid rows must reach the rules); `run_id` as an increasing bigint; source resolved from `--network`/`--seed` with `--source` override. `docs/context.md` §4 documents the raw schema.
+- Verified: `ruff check`, `ruff format --check`, `pytest` (93 passed) including integration tests on PostGIS 16-3.4 in Docker (a throwaway database per test module; they are skipped when PostGIS is not reachable): exporting a run with `COPY TO` gives the source CSV byte for byte (same SHA-256), a second run leaves the first untouched, duplicate records and empty `to_node` arrive unchanged (NULL), a failing COPY leaves no run behind, CLI success and error paths.
+- Next step: Session 7, dbt staging and rules V01–V05.
 
 ### Session 5: Error injector, part 2 (2026-12-18)
 - Done: five more types in `etl/inject.py`: `dangling_pipe` (V13, one end moved to a new node 0.2–0.9 m short of the original one, non-bridge pipes only), `disconnected_fragment` (V15, removal of a bridge whose cut-off side has no reservoir or tank), `crossing_without_node` (V14, new straight pipe between two junctions of the same component that crosses an existing pipe), `invalid_attributes` (V02/V03/V04 chosen per pipe: empty `to_node`, unknown `edge_type`, negative diameter; the rule is recorded per row), `broken_reference` (V05, `to_node` set to a missing node). Graph types re-evaluate candidates after every change; pool sizes come from the clean network. `--add-valves SHARE` inserts 3 m `TCV` isolation valves at the start of that share of pipes before the errors (no ground truth, IDs in `params.json`); `--types none` gives a clean copy.
