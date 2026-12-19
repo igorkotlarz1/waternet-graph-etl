@@ -7,9 +7,12 @@ count once). For the run built by the last `hdised transform`:
   - **TP**: its object is the object of a ground-truth row expected for R, or an ID named
     in that row's details (e.g. the cut-off nodes of a removed bridge for V15, the crossed
     pipe for V14);
-  - **collateral**: not a TP, but the object, its end nodes (edges) or its edges (nodes)
-    were touched by another injected error, e.g. a self-loop also has an endpoint gap
-    (V07); this is a real defect, injected under another rule;
+  - **collateral**: not a TP, but the object is named by another ground-truth row, or
+    one of its end nodes (edges), its edges (nodes) or an ID in the finding's own details
+    (e.g. `near_edge`, `crossing_edges`) is the object of an injected error, e.g. a
+    self-loop also has an endpoint gap (V07); this is a real defect, injected under
+    another rule. IDs that only appear in ground-truth details are not expanded by a
+    hop, so a misfire near an injection still counts as FP;
   - **FP**: the object was not touched by any injected error;
 * a ground-truth row expected for R is detected when R reports its object (for V15: every
   cut-off node).
@@ -64,6 +67,7 @@ class Finding:
     severity: str
     object_type: str
     object_id: str | None
+    evidence: frozenset[str] = frozenset()  # IDs named in the finding's details
 
 
 @dataclass
@@ -147,6 +151,7 @@ def score(
     """Score every rule. `neighbours` maps an object ID to its end nodes or its edges."""
     neighbours = neighbours or {}
     touched = set().union(*(row.related_ids for row in truth)) if truth else set()
+    injected = {row.object_id for row in truth}
     by_rule: dict[str, set[str]] = defaultdict(set)
     reported: dict[str, set[str]] = defaultdict(set)
     for f in findings:
@@ -163,17 +168,15 @@ def score(
         else:
             s.missed.append(row.object_id)
 
-    seen: set[tuple[str, str | None]] = set()
+    evidence: dict[tuple[str, str | None], set[str]] = defaultdict(set)
     for f in findings:
-        key = (f.rule_id, f.object_id)
-        if key in seen:
-            continue
-        seen.add(key)
-        s = scores.setdefault(f.rule_id, RuleScore(f.rule_id))
-        oid = f.object_id
-        if oid is not None and oid in by_rule[f.rule_id]:
+        evidence[(f.rule_id, f.object_id)] |= f.evidence
+    for (rule, oid), named in evidence.items():
+        s = scores.setdefault(rule, RuleScore(rule))
+        linked = neighbours.get(oid, set()) | named if oid is not None else named
+        if oid is not None and oid in by_rule[rule]:
             s.tp += 1
-        elif oid is not None and ({oid} | neighbours.get(oid, set())) & touched:
+        elif (oid is not None and oid in touched) or linked & injected:
             s.collateral += 1
         else:
             s.fp += 1
@@ -220,9 +223,9 @@ def evaluate(
             "select seed, source_dir from raw.runs where run_id = %s", (gate.run_id,)
         ).fetchone()
         findings = [
-            Finding(*r)
-            for r in conn.execute(
-                "select rule_id, severity, object_type, object_id from validation.issues"
+            Finding(rule, severity, otype, oid, frozenset(_ids_in(details)))
+            for rule, severity, otype, oid, details in conn.execute(
+                "select rule_id, severity, object_type, object_id, details from validation.issues"
             ).fetchall()
         ]
         edges = conn.execute(
@@ -301,9 +304,11 @@ def write_markdown(ev: Evaluation, path: Path) -> Path:
         "by `hdised evaluate`.",
         "",
         "One object per rule. TP: the object (or an ID in the details) of an error injected "
-        "for this rule. Collateral: the object, its end nodes or its edges were touched by "
-        "another injected error. FP: an untouched object. precision = (TP + collateral) / "
-        "findings, strict precision = TP / findings, recall = detected / injected.",
+        "for this rule. Collateral: the object is named by another injected error, or one "
+        "of its end nodes, its edges or the IDs in its details was injected. "
+        "FP: anything else. "
+        "precision = (TP + collateral) / findings, strict precision = TP / findings, "
+        "recall = detected / injected.",
         "",
     ]
     if ev.clean:

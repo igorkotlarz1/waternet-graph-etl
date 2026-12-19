@@ -17,14 +17,17 @@ def test_tp_collateral_and_fp_are_told_apart():
         Finding("V07", "ERROR", "edge", "P1"),  # collateral: self-loop also has a gap
         Finding("V14", "WARNING", "edge", "X9"),  # TP
         Finding("V14", "WARNING", "edge", "P5"),  # TP: the crossed pipe is in the details
-        Finding("V13", "WARNING", "edge", "P7"),  # collateral through its end node N2
+        Finding("V12", "WARNING", "node", "N4"),  # collateral: its edge P1 was injected
+        Finding("V13", "WARNING", "edge", "P7"),  # FP: only shares a detail node with P1
+        Finding("V13", "WARNING", "edge", "P9", frozenset({"P1"})),  # collateral: near P1
         Finding("V16", "WARNING", "node", "N8"),  # FP: untouched
     ]
-    s = _scores(truth, findings, {"P7": {"N2", "N3"}})
+    s = _scores(truth, findings, {"P7": {"N2", "N3"}, "N4": {"P1", "P8"}})
     assert (s["V11"].tp, s["V11"].recall, s["V11"].precision) == (1, 1.0, 1.0)
     assert (s["V07"].tp, s["V07"].collateral, s["V07"].fp) == (0, 1, 0)
     assert (s["V14"].tp, s["V14"].strict_precision) == (2, 1.0)
-    assert s["V13"].collateral == 1
+    assert (s["V12"].collateral, s["V13"].collateral, s["V13"].fp) == (1, 1, 1)
+    assert s["V13"].false_positives == ["P7"]
     assert (s["V16"].fp, s["V16"].precision, s["V16"].false_positives) == (1, 0.0, ["N8"])
 
 

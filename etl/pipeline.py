@@ -155,7 +155,7 @@ def run_all(
             return f"false-positive test passed -> {path}"
         t = ev.total
         return (
-            f"precision {t.precision:.2f}, recall {t.recall:.2f} over "
+            f"precision {_ratio(t.precision)}, recall {_ratio(t.recall)} over "
             f"{t.truth_rows} injected errors -> {path}"
         )
 
@@ -169,3 +169,7 @@ def run_all(
     step("queries", do_queries)
     step("evaluate", do_evaluate)
     return result
+
+
+def _ratio(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
