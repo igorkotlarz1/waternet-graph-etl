@@ -1,5 +1,6 @@
 """`hdised` command-line interface (Typer). One command per pipeline stage."""
 
+import time
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -433,9 +434,53 @@ def queries(
 
 
 @app.command()
-def evaluate() -> None:
+def evaluate(
+    run_id: Annotated[
+        int | None,
+        typer.Option(
+            "--run-id", help="Expected run (default: the run built by the last transform)."
+        ),
+    ] = None,
+    ground_truth: Annotated[
+        Path | None,
+        typer.Option("--ground-truth", help="ground_truth.csv (default: the run's source dir)."),
+    ] = None,
+    out: Annotated[Path, typer.Option("--out", help="Markdown file with the results.")] = Path(
+        "reports/evaluation.md"
+    ),
+) -> None:
     """Compute precision, recall and F1 per rule against the ground truth."""
-    _not_implemented("evaluate", 13)
+    import psycopg
+
+    from etl.evaluate import EvaluateError, text_table, write_markdown
+    from etl.evaluate import evaluate as run_evaluate
+
+    try:
+        ev = run_evaluate(get_settings(), run_id, ground_truth)
+    except EvaluateError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except psycopg.OperationalError as exc:
+        typer.secho(
+            f"Cannot connect to PostGIS ({str(exc).splitlines()[0]}).",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+    kind = "clean" if ev.clean else f"seed {ev.seed}"
+    typer.echo(f"Evaluation of run {ev.run_id} ({ev.network}, {kind}):")
+    typer.echo(text_table(ev))
+    path = write_markdown(ev, out)
+    typer.echo(f"Wrote {path}")
+    if ev.clean:
+        if ev.error_findings:
+            typer.secho(
+                f"False-positive test FAILED: {ev.error_findings} ERROR finding(s).",
+                fg=typer.colors.RED,
+                err=True,
+            )
+            raise typer.Exit(code=1)
+        typer.secho("False-positive test passed: no ERROR finding.", fg=typer.colors.GREEN)
 
 
 @app.command("run-all")
@@ -444,9 +489,47 @@ def run_all(
     inject_errors: Annotated[
         bool, typer.Option("--inject/--no-inject", help="Inject errors before loading.")
     ] = False,
+    seed: SeedOpt = 42,
+    rate: Annotated[
+        float, typer.Option(help="Share of objects to corrupt, per error type (with --inject).")
+    ] = 0.05,
+    add_valves: Annotated[
+        float,
+        typer.Option(
+            "--add-valves", help="Share of pipes with an isolation valve (with --inject)."
+        ),
+    ] = 0.2,
+    data_dir: Annotated[Path, typer.Option("--data-dir", help="Data root.")] = Path("data"),
+    reports_dir: Annotated[Path, typer.Option("--reports-dir", help="Reports root.")] = Path(
+        "reports"
+    ),
 ) -> None:
     """Run the whole pipeline end to end."""
-    _not_implemented("run-all", 13)
+    from etl.pipeline import PipelineError, PipelineOptions
+    from etl.pipeline import run_all as run_pipeline
+
+    options = PipelineOptions(
+        network=network,
+        inject=inject_errors,
+        seed=seed,
+        rate=rate,
+        add_valves=add_valves,
+        data_dir=data_dir,
+        reports_dir=reports_dir,
+    )
+    kind = f"injected, seed {seed}" if inject_errors else "clean"
+    typer.echo(f"run-all: {network} ({kind})")
+    start = time.perf_counter()
+    try:
+        run_pipeline(
+            get_settings(),
+            options,
+            on_step=lambda s: typer.echo(f"  {s.name:<10} {s.seconds:5.1f} s  {s.summary}"),
+        )
+    except PipelineError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.secho(f"Pipeline finished in {time.perf_counter() - start:.1f} s.", fg=typer.colors.GREEN)
 
 
 @app.command()

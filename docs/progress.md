@@ -18,7 +18,8 @@
 | 10 | done (QGIS check pending) | 2026-12-18 |
 | 11 | done | 2026-12-18 |
 | 12 | done | 2026-12-18 |
-| 13 | to do | |
+| 13 | done | 2026-12-19 |
+| 14 | to do | |
 
 ## Later
 
@@ -27,6 +28,13 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 13: Evaluation and run-all (2026-12-19)
+- Done: `etl/evaluate.py` and `hdised evaluate [--run-id N] [--ground-truth PATH] [--out reports/evaluation.md]`: scores `validation.issues` against `ground_truth.csv` per rule, one object per rule, each finding classified as TP (object or an ID in the details of a row expected for the rule), collateral (object, end nodes or edges touched by another injected error) or FP; a row is detected when its rule reports its object (V15: every cut-off node). Writes a table with injected, detected, findings, TP, collateral, FP, strict precision, precision, recall and F1, plus missed errors and false positives. On a clean run it is the false-positive test (exit 1 on any ERROR finding). `etl/pipeline.py` and `hdised run-all [--inject --seed --rate --add-valves] [--data-dir] [--reports-dir]`: extract, inject, load-raw, transform, report, load-graph, queries, evaluate in one process with a line and timing per step; the first failing step stops it with exit 1.
+- Decisions (brief accepted as recommended): collateral findings count as correct in precision (they are real injected defects) and strict precision is shown next to it; one run per `run-all` call, the latest run owns `reports/queries.md` and `reports/evaluation.md`; the e2e test runs with the default `pytest` and skips without the services (`pytest -m "not e2e"` to leave it out). Tests cover the scoring core and one e2e run, per Igor's guidance to test what can realistically break.
+- Results: `run-all` clean Net3 about 37 s with a cold WNTR import (0 violations, false-positive test passed); `run-all --inject` seed 42 about 18 s: 60 injected errors, recall 1.00 for all ten rules with ground truth, 99 findings = 70 TP + 29 collateral + 0 FP (precision 1.00, strict 0.71; collateral on V07 from self-loops, V12/V15 on duplicate and cut-off nodes, V13 next to broken references, V14 crossed partners).
+- Verified: `ruff check`, `ruff format --check`, `pytest` (136 passed) with PostGIS and Neo4j 5.26 + APOC + GDS in Docker, including the e2e test (both `run-all` variants through the CLI on a throwaway database).
+- Next step: Session 16 (MVP deliverables) or the LLM sessions 14–15 if time allows.
 
 ### Session 12: Queries Q1–Q8 (2026-12-18)
 - Done: `cypher/q1.cypher` … `q8.cypher` (header with title, "Proves:" and `@param` defaults computed by Cypher) and `hdised queries [--out reports/queries.md] [--param name=value]` (`etl/queries.py`): runs the queries in order in one READ session, prints tables, writes Markdown (description, Cypher, parameters, up to 20 rows), drops the GDS projection, then compares Q6 with `staging.int_components` (V15) on the number of components without a source, because V15 groups every supplied node under one component id `source`. Exit code 1 on a failed query or a Q6/V15 mismatch.

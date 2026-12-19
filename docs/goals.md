@@ -119,9 +119,9 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 ### Session 13: Evaluation and run-all `[Dec 14–20]` · G1, G7
 - **Goal**: `hdised evaluate`, `hdised run-all`, end-to-end test.
 - **Acceptance criteria**:
-  - [ ] Precision, recall and F1 per rule in `reports/evaluation.md`.
-  - [ ] `run-all` on clean and corrupted Net3 completes end to end.
-  - [ ] e2e test in pytest (marked `@pytest.mark.e2e`).
+  - [x] Precision, recall and F1 per rule in `reports/evaluation.md`.
+  - [x] `run-all` on clean and corrupted Net3 completes end to end.
+  - [x] e2e test in pytest (marked `@pytest.mark.e2e`).
 
 ### Session 14: LLM inconsistency report `[Dec 21–31]` · G9
 - **Scope**: `etl/llm/client.py` (Ollama HTTP), `etl/llm/report.py`, number and ID verifier.
