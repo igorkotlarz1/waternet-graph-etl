@@ -17,14 +17,23 @@
 | 9 | done | 2026-12-18 |
 | 10 | done (QGIS check pending) | 2026-12-18 |
 | 11 | done | 2026-12-18 |
-| 12 | to do | |
+| 12 | done | 2026-12-18 |
+| 13 | to do | |
 
 ## Later
 
 - Old runs in `raw` are never deleted by the ETL; a cleanup command may be useful later.
+- The quality gate does not re-check isolation after quarantine: on injected Net3 (seed 42) four junctions and reservoir `River` lose all their edges to the quarantine cascade and reach marts as isolated nodes (Q2 lists them). A gate rule could quarantine them or report them as a WARNING.
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 12: Queries Q1–Q8 (2026-12-18)
+- Done: `cypher/q1.cypher` … `q8.cypher` (header with title, "Proves:" and `@param` defaults computed by Cypher) and `hdised queries [--out reports/queries.md] [--param name=value]` (`etl/queries.py`): runs the queries in order in one READ session, prints tables, writes Markdown (description, Cypher, parameters, up to 20 rows), drops the GDS projection, then compares Q6 with `staging.int_components` (V15) on the number of components without a source, because V15 groups every supplied node under one component id `source`. Exit code 1 on a failed query or a Q6/V15 mismatch.
+- Decisions (brief accepted as recommended): Q6 must equal V15 only when nothing is quarantined; otherwise both counts are shown. Q7 uses `apoc.path.subgraphNodes` over `PIPE`, and its default pipe is the one next to a valve whose segment has the most boundary valves (the first pipe when there are no valves). Output in `reports/queries.md` as in the plan.
+- Results: clean Net3: Q1 = marts (97 nodes, 119 relationships, 47 214.6 m), Q2 empty, Q5 Lake → 109 in 3 136.4 m, Q6 1 component, 0 without a source = V15, Q7 on pipe 101 has no valve to close (no valves in clean Net3). Injected Net3 (seed 42, valves 0.2): Q6 12 components (14 in staging before quarantine), Q7 isolates pipe 186 by closing V205, V207, V217, V235, V315 (21 nodes, 32.0 l/s cut off), Q2 finds five nodes left isolated by the quarantine cascade (see Later).
+- Verified: `ruff check`, `ruff format --check`, `pytest` (133 passed) with PostGIS and Neo4j 5.26 Community + APOC 5.26.35 + GDS 2.13.4 in Docker: all eight queries on clean Net3 without errors, Q1 equal to marts, Q4 node and relationship counts, Q6 = V15, graph unchanged after the queries, a write query refused by the READ session, Q7 non-empty valves on `--add-valves` data, parameter override, CLI output and Markdown sections. A self code-review (Graphify's free plan is used up) found six issues, all fixed with tests: Q6 compared with V15's merged `source` group, the GDS projection drop outside error handling, Q3 showing a non-shortest path, a missing staging crashing the V15 check, Q7's default ignoring pipes on a valve's start side, and Q5 picking a junction without demand.
+- Next step: Session 13, evaluation and run-all.
 
 ### Session 11: Neo4j load (2026-12-18)
 - Done: `etl/load_graph.py` and `hdised load-graph [--run-id N] [--batch-size 1000]`. Reads `marts.graph_nodes` / `marts.graph_edges` only; creates uniqueness constraints on `Node.id` and on the `id` of `PIPE`, `PUMP`, `VALVE`; then, in one transaction, deletes every relationship that is not in marts as (type, id, ends) of this run, writes nodes with `UNWIND` + `MERGE (n:Node {id})` in batches, sets the type label and removes the others, writes relationships with `MERGE (a)-[:TYPE {id}]->(b)`, and `DETACH DELETE`s every node that is not a `:Node` of this run in marts (the database mirrors marts). Properties: marts columns plus `run_id`, `network` and a cartesian `location` point (srid 7203, EPSG:2180 metres). Reconciliation: counts per label and type, `length_m` sum per type (1 mm), totals over the whole database, number of connected components (the same union-find on marts and on the graph read back from Neo4j); a mismatch rolls the transaction back (the previous graph stays), raises `ReconciliationError` and the CLI exits 1. Marts holding more than one run is refused. Plain Cypher, no APOC or GDS.
