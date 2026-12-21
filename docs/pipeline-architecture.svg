@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 880" width="1500" height="880" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">HDiSED pipeline architecture</title>
+<desc id="d">EPANET network extracted with WNTR in Python, loaded into PostGIS, validated with dbt rules V01-V16, passed through a quality gate into marts, loaded into Neo4j with reconciliation, queried with Cypher, APOC and GDS; a local LLM layer is an extension.</desc>
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d3d3a"/></marker>
+  <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a9890"/></marker>
+  <style>
+    .t{font-size:14px;font-weight:700;fill:#1f1f1d}
+    .s{font-size:11.5px;fill:#4a4944}
+    .m{font-family:'JetBrains Mono',Consolas,monospace;font-size:11px;fill:#4a4944}
+    .lt{font-size:15px;font-weight:800;fill:#1f1f1d}
+    .lv{font-size:11.5px;fill:#4a4944}
+    .e{stroke:#3d3d3a;stroke-width:1.6;fill:none}
+    .eg{stroke:#9a9890;stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+    .lab{font-size:11px;fill:#3d3d3a;font-style:italic}
+  </style>
+</defs>
+<rect width="1500" height="880" fill="#ffffff"/>
+<text x="20" y="38" font-size="22" font-weight="800" fill="#1f1f1d">HDiSED · water network ETL into a graph — pipeline as built</text>
+<text x="20" y="58" font-size="13" fill="#4a4944">EPANET → Python → PostGIS + dbt (validation, quality gate) → Neo4j → Cypher / GDS / LLM. Every step is one <tspan font-family="JetBrains Mono,Consolas,monospace">hdised</tspan> command; <tspan font-family="JetBrains Mono,Consolas,monospace">hdised run-all</tspan> chains them.</text>
+<rect x="20" y="70" width="170" height="590" rx="14" fill="#f4f4f2" stroke="#77756e" stroke-opacity=".45"/>
+<text x="34" y="94" class="lt">1 · Sources</text>
+<text x="34" y="112" class="lv">EPANET academic networks</text>
+<rect x="205" y="70" width="250" height="590" rx="14" fill="#edf3fb" stroke="#3a6ea5" stroke-opacity=".45"/>
+<text x="219" y="94" class="lt">2 · Python ETL</text>
+<text x="219" y="112" class="lv">Python 3.11 · WNTR · pandas · GeoPandas</text>
+<rect x="470" y="70" width="420" height="590" rx="14" fill="#ecf6ef" stroke="#2e7a4c" stroke-opacity=".45"/>
+<text x="484" y="94" class="lt">3 · Warehouse + validation</text>
+<text x="484" y="112" class="lv">PostgreSQL 16 + PostGIS 3.4 · dbt-core 1.11</text>
+<rect x="905" y="70" width="330" height="590" rx="14" fill="#f2eef9" stroke="#6a4fa3" stroke-opacity=".45"/>
+<text x="919" y="94" class="lt">4 · Graph</text>
+<text x="919" y="112" class="lv">Neo4j 5.26 · APOC · GDS 2.13</text>
+<rect x="1250" y="70" width="230" height="590" rx="14" fill="#fcf3e6" stroke="#a86400" stroke-opacity=".45"/>
+<text x="1264" y="94" class="lt">5 · LLM (extension)</text>
+<text x="1264" y="112" class="lv">Ollama · qwen2.5-coder:7b</text>
+<rect x="34" y="130" width="142" height="58" rx="8" fill="#ffffff" stroke="#77756e" stroke-width="1.4"/>
+<rect x="34" y="130" width="6" height="58" rx="3" fill="#77756e"/>
+<text x="50" y="150" class="t">.inp network</text>
+<text x="50" y="167" class="s">WNTR examples</text>
+<text x="50" y="182" class="s">(Net3) or own file</text>
+<rect x="34" y="230" width="142" height="58" rx="8" fill="#ffffff" stroke="#77756e" stroke-width="1.4"/>
+<rect x="34" y="230" width="6" height="58" rx="3" fill="#77756e"/>
+<text x="50" y="250" class="t">.env settings</text>
+<text x="50" y="267" class="s">DB credentials,</text>
+<text x="50" y="282" class="s">georef origin</text>
+<rect x="220" y="130" width="220" height="58" rx="8" fill="#ffffff" stroke="#3a6ea5" stroke-width="1.6"/>
+<text x="232" y="150" class="t">extract</text>
+<text x="232" y="167" class="s">WNTR model → nodes / edges</text>
+<text x="232" y="182" class="s">types, SI units, WKT</text>
+<rect x="220" y="215" width="220" height="58" rx="8" fill="#ffffff" stroke="#3a6ea5" stroke-width="1.6"/>
+<text x="232" y="235" class="t">georef</text>
+<text x="232" y="252" class="s">affine transform → EPSG:2180</text>
+<text x="232" y="267" class="s">length_m = geometric (ADR-009)</text>
+<rect x="220" y="300" width="220" height="58" rx="8" fill="#ffffff" stroke="#3a6ea5" stroke-width="1.4"/>
+<rect x="220" y="300" width="6" height="58" rx="3" fill="#3a6ea5"/>
+<text x="236" y="320" class="t">data/raw/&lt;net&gt;/</text>
+<text x="236" y="337" class="s">nodes.csv · edges.csv</text>
+<text x="236" y="352" class="s">network.gpkg · georef.json</text>
+<rect x="220" y="395" width="220" height="58" rx="8" fill="#ffffff" stroke="#3a6ea5" stroke-width="1.6"/>
+<text x="232" y="415" class="t">inject  (optional)</text>
+<text x="232" y="432" class="s">10 error types, seeded</text>
+<text x="232" y="447" class="s">+ synthetic isolation valves</text>
+<rect x="220" y="480" width="220" height="58" rx="8" fill="#ffffff" stroke="#3a6ea5" stroke-width="1.4"/>
+<rect x="220" y="480" width="6" height="58" rx="3" fill="#3a6ea5"/>
+<text x="236" y="500" class="t">data/injected/&lt;net&gt;/&lt;seed&gt;/</text>
+<text x="236" y="517" class="s">nodes.csv · edges.csv</text>
+<text x="236" y="532" class="s">ground_truth.csv · params.json</text>
+<path d="M176,160 L220,160" class="e" marker-end="url(#ar)"/>
+<path d="M176,260 L198,260 L198,248 L220,248" class="eg" marker-end="url(#arg)"/>
+<path d="M330.0,188 L330.0,215" class="e" marker-end="url(#ar)"/>
+<path d="M330.0,273 L330.0,300" class="e" marker-end="url(#ar)"/>
+<path d="M330.0,358 L330.0,395" class="e" marker-end="url(#ar)"/>
+<path d="M330.0,453 L330.0,480" class="e" marker-end="url(#ar)"/>
+<rect x="485" y="130" width="232" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.6"/>
+<text x="497" y="150" class="t">load-raw</text>
+<text x="497" y="167" class="s">psycopg COPY, one transaction</text>
+<text x="497" y="182" class="s">run_id · SHA-256 of the CSVs</text>
+<rect x="485" y="212" width="232" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.4"/>
+<rect x="485" y="212" width="6" height="58" rx="3" fill="#2e7a4c"/>
+<text x="501" y="232" class="t">raw schema</text>
+<text x="501" y="249" class="s">runs · nodes · edges</text>
+<text x="501" y="264" class="s">all text, never modified</text>
+<rect x="485" y="294" width="232" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.6"/>
+<text x="497" y="314" class="t">staging  (dbt models)</text>
+<text x="497" y="331" class="s">casts · ST_GeomFromText 2180</text>
+<text x="497" y="346" class="s">ST_MakeValid · int_components</text>
+<rect x="485" y="376" width="232" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.6"/>
+<text x="497" y="396" class="t">rules V01–V16  (dbt tests)</text>
+<text x="497" y="413" class="s">attributes · geometry · topology</text>
+<text x="497" y="428" class="s">ERROR / WARNING · store_failures</text>
+<rect x="485" y="458" width="232" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.4"/>
+<rect x="485" y="458" width="6" height="58" rx="3" fill="#2e7a4c"/>
+<text x="501" y="478" class="t">validation schema</text>
+<text x="501" y="495" class="s">issues · quarantine</text>
+<text x="501" y="510" class="s">quality gate: ERROR → quarantine</text>
+<rect x="485" y="540" width="232" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.4"/>
+<rect x="485" y="540" width="6" height="58" rx="3" fill="#2e7a4c"/>
+<text x="501" y="560" class="t">marts schema</text>
+<text x="501" y="577" class="s">graph_nodes · graph_edges</text>
+<text x="501" y="592" class="s">only objects that passed the gate</text>
+<path d="M440,510 L462,510 L462,160 L485,160" class="e" marker-end="url(#ar)"/>
+<path d="M440,330 L462,330" class="e"/>
+<path d="M601.0,188 L601.0,212" class="e" marker-end="url(#ar)"/>
+<path d="M601.0,270 L601.0,294" class="e" marker-end="url(#ar)"/>
+<path d="M601.0,352 L601.0,376" class="e" marker-end="url(#ar)"/>
+<path d="M601.0,434 L601.0,458" class="e" marker-end="url(#ar)"/>
+<path d="M601.0,516 L601.0,540" class="e" marker-end="url(#ar)"/>
+<text x="723" y="324" class="lab">transform</text>
+<text x="723" y="338" class="lab">(dbt seed · run · test)</text>
+<rect x="742" y="400" width="136" height="58" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.6"/>
+<text x="754" y="420" class="t">report</text>
+<text x="754" y="437" class="s">Jinja2 HTML</text>
+<text x="754" y="452" class="s">issues.csv / .gpkg</text>
+<rect x="742" y="576" width="136" height="62" rx="8" fill="#ffffff" stroke="#2e7a4c" stroke-width="1.6"/>
+<text x="754" y="596" class="t">evaluate</text>
+<text x="754" y="613" class="s">issues vs ground</text>
+<text x="754" y="628" class="s">truth → P / R / F1</text>
+<path d="M717,480 L730,480 L730,430 L742,430" class="e" marker-end="url(#ar)"/>
+<path d="M717,500 L730,500 L730,606 L742,606" class="e" marker-end="url(#ar)"/>
+<rect x="920" y="130" width="300" height="58" rx="8" fill="#ffffff" stroke="#6a4fa3" stroke-width="1.6"/>
+<text x="932" y="150" class="t">load-graph</text>
+<text x="932" y="167" class="s">neo4j driver · uniqueness constraints</text>
+<text x="932" y="182" class="s">UNWIND + MERGE on id, batches of 1000</text>
+<rect x="920" y="222" width="300" height="73" rx="8" fill="#ffffff" stroke="#6a4fa3" stroke-width="1.4"/>
+<rect x="920" y="222" width="6" height="73" rx="3" fill="#6a4fa3"/>
+<text x="936" y="242" class="t">network graph</text>
+<text x="936" y="259" class="s">(:Node:Junction|Tank|Reservoir)</text>
+<text x="936" y="274" class="s">  -[:PIPE|PUMP|VALVE]-&gt;</text>
+<text x="936" y="289" class="s">location = point in EPSG:2180</text>
+<rect x="920" y="334" width="300" height="58" rx="8" fill="#ffffff" stroke="#6a4fa3" stroke-width="1.6"/>
+<text x="932" y="354" class="t">reconciliation (same transaction)</text>
+<text x="932" y="371" class="s">counts · Σ length_m · components = marts</text>
+<text x="932" y="386" class="s">mismatch → rollback, exit 1</text>
+<rect x="920" y="426" width="300" height="58" rx="8" fill="#ffffff" stroke="#6a4fa3" stroke-width="1.6"/>
+<text x="932" y="446" class="t">queries Q1–Q8  (cypher/*.cypher)</text>
+<text x="932" y="463" class="s">READ session · APOC · GDS</text>
+<text x="932" y="478" class="s">Dijkstra · WCC (= V15) · isolation · betweenness</text>
+<rect x="920" y="520" width="300" height="43" rx="8" fill="#ffffff" stroke="#6a4fa3" stroke-width="1.4"/>
+<rect x="920" y="520" width="6" height="43" rx="3" fill="#6a4fa3"/>
+<text x="936" y="540" class="t">reports/queries.md</text>
+<text x="936" y="557" class="s">tables + “what it proves” per query</text>
+<path d="M601.0,598 L601.0,652 L897,652 L897,160 L920,160" class="e" marker-end="url(#ar)"/>
+<text x="610" y="672" class="lab">marts only (ADR-002)</text>
+<path d="M1070.0,188 L1070.0,222" class="e" marker-end="url(#ar)"/>
+<path d="M1070.0,295 L1070.0,334" class="e" marker-end="url(#ar)"/>
+<path d="M1070.0,392 L1070.0,426" class="e" marker-end="url(#ar)"/>
+<path d="M1070.0,484 L1070.0,520" class="e" marker-end="url(#ar)"/>
+<rect x="1264" y="130" width="202" height="58" rx="8" fill="#ffffff" stroke="#a86400" stroke-width="1.6"/>
+<text x="1276" y="150" class="t">Ollama HTTP client</text>
+<text x="1276" y="167" class="s">local model, no cloud</text>
+<text x="1276" y="182" class="s">etl/llm/client.py</text>
+<rect x="1264" y="215" width="202" height="58" rx="8" fill="#ffffff" stroke="#a86400" stroke-width="1.6"/>
+<text x="1276" y="235" class="t">number / ID verifier</text>
+<text x="1276" y="252" class="s">every figure in the text</text>
+<text x="1276" y="267" class="s">must exist in the facts</text>
+<rect x="1264" y="300" width="202" height="58" rx="8" fill="#ffffff" stroke="#a86400" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1276" y="320" class="t">LLM error report</text>
+<text x="1276" y="337" class="s">validation.issues → prose</text>
+<text x="1276" y="352" class="s">Session 14 · in progress</text>
+<rect x="1264" y="385" width="202" height="58" rx="8" fill="#ffffff" stroke="#a86400" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1276" y="405" class="t">hdised ask</text>
+<text x="1276" y="422" class="s">question → read-only Cypher</text>
+<text x="1276" y="437" class="s">Session 15 · planned</text>
+<path d="M1365.0,188 L1365.0,215" class="e" marker-end="url(#ar)"/>
+<path d="M1365.0,273 L1365.0,300" class="eg" marker-end="url(#arg)"/>
+<path d="M1220,270 L1242,270 L1242,415 L1264,415" class="eg" marker-end="url(#arg)"/>
+<text x="1264" y="462" class="lab">reads the graph schema</text>
+<rect x="20" y="680" width="1460" height="96" rx="14" fill="#fafaf8" stroke="#77756e" stroke-opacity=".5"/>
+<text x="34" y="704" class="lt">Orchestration and tooling</text>
+<text x="34" y="726" class="s"><tspan font-weight="700">hdised CLI (Typer)</tspan>: doctor · extract · inject · load-raw · transform · report · load-graph · queries · evaluate · <tspan font-weight="700">run-all</tspan> = extract → [inject] → load-raw → transform → report → load-graph → queries → evaluate (one line + timing per step, stops on the first failure)</text>
+<text x="34" y="746" class="s"><tspan font-weight="700">Runtime</tspan>: Docker Compose (PostGIS, Neo4j with APOC + GDS) on WSL2 · uv · pydantic-settings (.env) · <tspan font-weight="700">Quality</tspan>: pytest (unit, PostGIS/Neo4j integration, e2e) · dbt tests · ruff · <tspan font-weight="700">Viewing</tspan>: Neo4j Browser · QGIS (GeoPackage)</text>
+<text x="34" y="766" class="s"><tspan font-weight="700">Invariants</tspan>: raw is never modified · validation only in PostGIS, before the graph · only marts reach Neo4j · idempotent load + reconciliation · the LLM never detects or changes data</text>
+<rect x="20" y="806" width="26" height="18" rx="4" fill="#fff" stroke="#3d3d3a" stroke-width="1.6"/>
+<text x="54" y="820" class="s">step (Python or SQL code)</text>
+<rect x="230" y="806" width="26" height="18" rx="4" fill="#fff" stroke="#3d3d3a" stroke-width="1.4"/><rect x="230" y="806" width="5" height="18" rx="2" fill="#3d3d3a"/>
+<text x="264" y="820" class="s">data: files or database schema</text>
+<rect x="460" y="806" width="26" height="18" rx="4" fill="#fff" stroke="#3d3d3a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="494" y="820" class="s">not finished yet</text>
+<path d="M640,815 L690,815" class="e" marker-end="url(#ar)"/><text x="698" y="820" class="s">main data flow</text>
+<path d="M820,815 L870,815" class="eg" marker-end="url(#arg)"/><text x="878" y="820" class="s">configuration / planned flow</text>
+<text x="1480" y="820" class="s" text-anchor="end">State: Sessions 1–13 merged, Session 14 in progress (Dec 2026)</text>
+<text x="20" y="854" class="s">Validation rules: V01–V05 attributes and references · V06–V10 geometry (validity, endpoint gaps, length, duplicates) · V11–V16 topology (self-loops, isolated nodes, dangling pipes, crossings, components without a source, elevation outliers)</text>
+</svg>
