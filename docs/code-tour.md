@@ -2,7 +2,7 @@
 
 This tutorial follows one run of `hdised run-all` from the EPANET file to the Cypher queries and shows, for every step, which file does the work, what goes in and out, and how to look at the result yourself. Read it top to bottom once; afterwards each section works on its own.
 
-The picture to keep in mind is [`pipeline-architecture.svg`](pipeline-architecture.svg):
+The picture to keep in mind is [`pipeline-overview.svg`](pipeline-overview.svg) (detailed version: [`pipeline-architecture.svg`](pipeline-architecture.svg)):
 
 ```
 .inp ─► extract ─► georef ─► [inject] ─► CSV ─► raw ─► staging ─► rules V01–V16 ─► issues / quarantine ─► marts ─► Neo4j ─► Q1–Q8

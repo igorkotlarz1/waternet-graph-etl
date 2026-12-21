@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 540" width="1180" height="540" role="img" aria-labelledby="t">
+<title id="t">HDiSED pipeline overview: sources, Python extraction, PostGIS with dbt, Neo4j, analytics and outputs</title>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0b6e8a"/></marker>
+<marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#546673"/></marker>
+<style>
+text{font-family:"IBM Plex Sans","Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#12222e}
+.lt{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;letter-spacing:.06em;fill:#0b6e8a;font-weight:600}
+.tech{font-size:11px;fill:#546673}
+.bt{font-size:13px;font-weight:600}
+.bs{font-family:"JetBrains Mono",Consolas,monospace;font-size:10.5px;fill:#546673}
+.flow{fill:none;stroke:#0b6e8a;stroke-width:1.6}
+.fv{fill:none;stroke:#546673;stroke-width:1.2}
+.el{font-family:"JetBrains Mono",Consolas,monospace;font-size:10px;fill:#546673}
+</style></defs>
+<rect width="1180" height="540" fill="#ffffff"/>
+<rect x="10" y="20" width="190" height="410" rx="4" fill="#f5f7f8" stroke="#d3dce2"/>
+<text class="lt" x="22" y="44">1 · SOURCES</text>
+<text class="tech" x="22" y="62">EPANET · WNTR</text>
+<rect x="225" y="20" width="210" height="410" rx="4" fill="#f5f7f8" stroke="#d3dce2"/>
+<text class="lt" x="237" y="44">2 · EXTRACTION (PYTHON)</text>
+<text class="tech" x="237" y="62">Python 3.11 · pandas · GeoPandas</text>
+<rect x="460" y="20" width="230" height="410" rx="4" fill="#f5f7f8" stroke="#d3dce2"/>
+<text class="lt" x="472" y="44">3 · POSTGIS + DBT</text>
+<text class="tech" x="472" y="62">PostgreSQL 16 · PostGIS 3.4 · dbt 1.11</text>
+<rect x="715" y="20" width="190" height="410" rx="4" fill="#f5f7f8" stroke="#d3dce2"/>
+<text class="lt" x="727" y="44">4 · NEO4J</text>
+<text class="tech" x="727" y="62">Neo4j 5.26 · Cypher</text>
+<rect x="930" y="20" width="240" height="410" rx="4" fill="#f5f7f8" stroke="#d3dce2"/>
+<text class="lt" x="942" y="44">5 · ANALYTICS + OUTPUTS</text>
+<text class="tech" x="942" y="62">APOC · GDS · Jinja2 · Ollama</text>
+<rect x="20" y="82" width="170" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="30" y="101">EPANET networks</text>
+<text class="bs" x="30" y="118">academic benchmarks</text>
+<rect x="20" y="146" width="170" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="30" y="165">Error catalog</text>
+<text class="bs" x="30" y="182">10 types · rate · seed</text>
+<rect x="235" y="82" width="190" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="245" y="101">extract</text>
+<text class="bs" x="245" y="118">network → nodes + edges</text>
+<rect x="235" y="146" width="190" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="245" y="165">georeference</text>
+<text class="bs" x="245" y="182">drawing → EPSG:2180</text>
+<rect x="235" y="210" width="190" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="245" y="229">inject errors</text>
+<text class="bs" x="245" y="246">copy + ground truth</text>
+<rect x="235" y="274" width="190" height="46" rx="3" fill="#e2f0f4" stroke="#0b6e8a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text class="bt" x="245" y="293">Input datasets</text>
+<text class="bs" x="245" y="310">nodes · edges · truth</text>
+<rect x="470" y="82" width="210" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="480" y="101">raw</text>
+<text class="bs" x="480" y="118">data as received</text>
+<rect x="470" y="146" width="210" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="480" y="165">staging</text>
+<text class="bs" x="480" y="182">types · geometry · topology</text>
+<rect x="470" y="210" width="210" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="480" y="229">validation</text>
+<text class="bs" x="480" y="246">16 rules V01–V16 (dbt tests)</text>
+<rect x="470" y="274" width="210" height="46" rx="3" fill="#fbefdc" stroke="#a35d00" stroke-width="1.2"/>
+<text class="bt" x="480" y="293">Quality gate</text>
+<text class="bs" x="480" y="310">ERROR → quarantine</text>
+<rect x="470" y="338" width="210" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="480" y="357">marts</text>
+<text class="bs" x="480" y="374">clean nodes + edges</text>
+<rect x="725" y="82" width="170" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="735" y="101">graph load</text>
+<text class="bs" x="735" y="118">idempotent MERGE</text>
+<rect x="725" y="146" width="170" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="735" y="165">Topology graph</text>
+<text class="bs" x="735" y="182">:Node-[:PIPE|PUMP|VALVE]</text>
+<rect x="725" y="210" width="170" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="735" y="229">reconciliation</text>
+<text class="bs" x="735" y="246">counts · length · WCC</text>
+<rect x="940" y="82" width="220" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="950" y="101">Cypher queries Q1–Q8</text>
+<text class="bs" x="950" y="118">paths · neighbourhood</text>
+<rect x="940" y="146" width="220" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="950" y="165">Graph analytics (GDS)</text>
+<text class="bs" x="950" y="182">Dijkstra · WCC · centrality</text>
+<rect x="940" y="210" width="220" height="46" rx="3" fill="#e2f0f4" stroke="#0b6e8a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text class="bt" x="950" y="229">LLM (extension)</text>
+<text class="bs" x="950" y="246">report · text → Cypher</text>
+<rect x="940" y="274" width="220" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="950" y="293">Error report</text>
+<text class="bs" x="950" y="310">HTML · CSV · GeoPackage</text>
+<rect x="940" y="338" width="220" height="46" rx="3" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/>
+<text class="bt" x="950" y="357">Rule evaluation</text>
+<text class="bs" x="950" y="374">precision · recall · F1</text>
+<path class="flow" d="M190,105 H233" marker-end="url(#ah)"/>
+<path class="flow" d="M190,169 H200 V233 H233" marker-end="url(#ah)"/>
+<path class="fv" d="M330,128 V144" marker-end="url(#ahm)"/>
+<path class="fv" d="M330,192 V208" marker-end="url(#ahm)"/>
+<path class="fv" d="M330,256 V272" marker-end="url(#ahm)"/>
+<path class="flow" d="M425,297 H446 V105 H468" marker-end="url(#ah)"/>
+<path class="fv" d="M575,128 V144" marker-end="url(#ahm)"/>
+<path class="fv" d="M575,192 V208" marker-end="url(#ahm)"/>
+<path class="fv" d="M575,256 V272" marker-end="url(#ahm)"/>
+<path class="fv" d="M575,320 V336" marker-end="url(#ahm)"/>
+<path class="flow" d="M680,361 H702 V105 H723" marker-end="url(#ah)"/>
+<path class="fv" d="M810,128 V144" marker-end="url(#ahm)"/>
+<path class="fv" d="M810,192 V208" marker-end="url(#ahm)"/>
+<path class="flow" d="M895,169 H918"/>
+<path class="flow" d="M918,105 V233"/>
+<path class="flow" d="M918,105 H938" marker-end="url(#ah)"/>
+<path class="flow" d="M918,169 H938" marker-end="url(#ah)"/>
+<path class="flow" d="M918,233 H938" marker-end="url(#ah)" stroke-dasharray="4 3"/>
+<path d="M680,233 H690 V414 H918 V297" fill="none" stroke="#ffffff" stroke-width="5"/>
+<path class="fv" d="M680,233 H690 V414 H918 V297 H938" marker-end="url(#ahm)" stroke-dasharray="4 3"/>
+<path class="fv" d="M918,361 H938" marker-end="url(#ahm)" stroke-dasharray="4 3"/>
+<text class="el" x="725" y="406">issues → report, evaluation</text>
+<rect x="10" y="446" width="1160" height="30" rx="3" fill="#f5f7f8" stroke="#d3dce2"/>
+<text x="22" y="465" font-size="12" fill="#546673">Orchestration: hdised CLI (Typer), one command per step + run-all · runtime: Docker Compose, uv · tests: pytest + dbt tests · preview: QGIS, Neo4j Browser</text>
+<rect x="10" y="494" width="22" height="14" rx="2" fill="#ffffff" stroke="#12222e" stroke-width="1.2"/><text x="40" y="505" font-size="11.5" fill="#546673">processing step / data layer</text>
+<rect x="220" y="494" width="22" height="14" rx="2" fill="#e2f0f4" stroke="#0b6e8a" stroke-dasharray="4 3"/><text x="250" y="505" font-size="11.5" fill="#546673">files / extension in progress</text>
+<rect x="430" y="494" width="22" height="14" rx="2" fill="#fbefdc" stroke="#a35d00"/><text x="460" y="505" font-size="11.5" fill="#546673">quality gate: only objects without ERROR reach the graph</text>
+<path d="M790,501 H830" class="flow" marker-end="url(#ah)"/><text x="838" y="505" font-size="11.5" fill="#546673">data flow</text>
+<path d="M920,501 H960" class="fv" stroke-dasharray="4 3" marker-end="url(#ahm)"/><text x="968" y="505" font-size="11.5" fill="#546673">reporting (independent of the graph)</text>
+</svg>

@@ -32,7 +32,7 @@
 ## Session log
 
 ### Session 16, part 1: MVP documentation (2026-12-21)
-- Done: `README.md` rewritten for the course instructor: MVP status mapped to the assignment requirements, own extensions, results on Net3, tech stack, quick start with `run-all`, commands, outputs, rules and queries, accurate repository layout. New `docs/code-tour.md`: a step-by-step tutorial through the code following one `run-all` (files, functions, inputs and outputs, what to look at after each step, tests, recipes). New `docs/pipeline-architecture.svg`: as-built pipeline diagram with the tech stack per layer and the state of the LLM extension.
+- Done: `README.md` rewritten for the course instructor: MVP status mapped to the assignment requirements, own extensions, results on Net3, tech stack, quick start with `run-all`, commands, outputs, rules and queries, accurate repository layout. New `docs/code-tour.md`: a step-by-step tutorial through the code following one `run-all` (files, functions, inputs and outputs, what to look at after each step, tests, recipes). New `docs/pipeline-overview.svg` (high-level flow in the style of the architecture document, shown in the README) and `docs/pipeline-architecture.svg`: detailed as-built pipeline diagram with the tech stack per layer and the state of the LLM extension.
 - Goals G1, G3, G4, G6, G7, G8 checked off (their sessions are merged).
 - Not done (rest of Session 16): sample input/output datasets committed to `data/` (G5, the folders are git-ignored), `dbt docs generate` (G2), refresh of `docs/architecture.html` (written before implementation: WNTR 1.3, schedule, L-Town), fresh-clone check, ADR review.
 

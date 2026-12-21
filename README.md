@@ -4,7 +4,9 @@ Course project for **HDiSED** (Data Warehouses and Data Mining Systems), Project
 
 The pipeline takes a water distribution network in EPANET format, validates its attributes, geometry and topology in PostGIS with 16 rules written as dbt tests, stops broken objects at a quality gate, and loads only clean data into a Neo4j graph. Cypher and GDS queries then prove that the import is correct. A seeded error injector produces corrupted copies of the network with ground truth, so the rules can be measured with precision and recall.
 
-![Pipeline architecture](docs/pipeline-architecture.svg)
+![Pipeline overview](docs/pipeline-overview.svg)
+
+A detailed version with every module, schema and command: [`docs/pipeline-architecture.svg`](docs/pipeline-architecture.svg).
 
 **Start here**
 
