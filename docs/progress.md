@@ -19,7 +19,9 @@
 | 11 | done | 2026-12-18 |
 | 12 | done | 2026-12-18 |
 | 13 | done | 2026-12-19 |
-| 14 | to do | |
+| 14 | in progress (client, verifier merged) | |
+| 15 | to do | |
+| 16 | in progress (README, code tour, diagram) | 2026-12-21 |
 
 ## Later
 
@@ -28,6 +30,11 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 16, part 1: MVP documentation (2026-12-21)
+- Done: `README.md` rewritten for the course instructor: MVP status mapped to the assignment requirements, own extensions, results on Net3, tech stack, quick start with `run-all`, commands, outputs, rules and queries, accurate repository layout. New `docs/code-tour.md`: a step-by-step tutorial through the code following one `run-all` (files, functions, inputs and outputs, what to look at after each step, tests, recipes). New `docs/pipeline-overview.svg` (high-level flow in the style of the architecture document, shown in the README) and `docs/pipeline-architecture.svg`: detailed as-built pipeline diagram with the tech stack per layer and the state of the LLM extension.
+- Goals G1, G3, G4, G6, G7, G8 checked off (their sessions are merged).
+- Not done (rest of Session 16): sample input/output datasets committed to `data/` (G5, the folders are git-ignored), `dbt docs generate` (G2), refresh of `docs/architecture.html` (written before implementation: WNTR 1.3, schedule, L-Town), fresh-clone check, ADR review.
 
 ### Session 13: Evaluation and run-all (2026-12-19)
 - Done: `etl/evaluate.py` and `hdised evaluate [--run-id N] [--ground-truth PATH] [--out reports/evaluation.md]`: scores `validation.issues` against `ground_truth.csv` per rule, one object per rule, each finding classified as TP (object or an ID in the details of a row expected for the rule), collateral (object, end nodes or edges touched by another injected error) or FP; a row is detected when its rule reports its object (V15: every cut-off node). Writes a table with injected, detected, findings, TP, collateral, FP, strict precision, precision, recall and F1, plus missed errors and false positives. On a clean run it is the false-positive test (exit 1 on any ERROR finding). `etl/pipeline.py` and `hdised run-all [--inject --seed --rate --add-valves] [--data-dir] [--reports-dir]`: extract, inject, load-raw, transform, report, load-graph, queries, evaluate in one process with a line and timing per step; the first failing step stops it with exit 1.

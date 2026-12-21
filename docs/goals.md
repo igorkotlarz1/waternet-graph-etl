@@ -6,16 +6,16 @@
 ## Project goals
 
 ### MVP (required by the instructor)
-- [ ] **G1. ETL pipeline**: EPANET network → `nodes.csv`, `edges.csv` → PostGIS → Neo4j, run with a single `hdised run-all` command.
+- [x] **G1. ETL pipeline**: EPANET network → `nodes.csv`, `edges.csv` → PostGIS → Neo4j, run with a single `hdised run-all` command.
 - [ ] **G2. Validation**: rules V01–V16 in PostGIS as dbt tests, quality gate, rule descriptions in `dbt docs`.
-- [ ] **G3. Graph**: idempotent load into Neo4j with reconciliation of counts, lengths and number of components.
-- [ ] **G4. Demonstration**: queries Q1–Q8 in `cypher/`, run via `hdised queries`.
+- [x] **G3. Graph**: idempotent load into Neo4j with reconciliation of counts, lengths and number of components.
+- [x] **G4. Demonstration**: queries Q1–Q8 in `cypher/`, run via `hdised queries`.
 - [ ] **G5. Deliverables**: input datasets (clean and with errors) and output dataset in `data/`, rule documentation.
 
 ### Extensions
-- [ ] **G6. Error report**: HTML, CSV and GeoPackage built from `validation.issues`.
-- [ ] **G7. Validation evaluation**: precision, recall and F1 per rule against ground truth.
-- [ ] **G8. Failure isolation**: Q7 with synthetic isolation valves.
+- [x] **G6. Error report**: HTML, CSV and GeoPackage built from `validation.issues`.
+- [x] **G7. Validation evaluation**: precision, recall and F1 per rule against ground truth.
+- [x] **G8. Failure isolation**: Q7 with synthetic isolation valves.
 - [ ] **G9. LLM report**: description of inconsistencies with number verification.
 - [ ] **G10. LLM text→Cypher**: natural-language questions, read-only, evaluated on 30 questions.
 
