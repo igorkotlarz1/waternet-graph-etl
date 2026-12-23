@@ -551,6 +551,8 @@ def llm_report(
     ),
 ) -> None:
     """Describe the validation results with the local LLM; every number and ID is verified."""
+    from urllib.error import HTTPError
+
     import psycopg
 
     from etl.llm.client import LLMError, OllamaClient
@@ -569,7 +571,10 @@ def llm_report(
             typer.echo(f"Last rejected draft (not written):\n{exc.draft}", err=True)
         raise typer.Exit(code=1) from exc
     except LLMError as exc:
-        typer.secho(f"{exc} (is Ollama running?)", fg=typer.colors.RED, err=True)
+        # only a failed connection hints at the server; HTTP errors carry their own reason
+        down = isinstance(exc.__cause__, OSError) and not isinstance(exc.__cause__, HTTPError)
+        hint = " (is Ollama running?)" if down else ""
+        typer.secho(f"{exc}{hint}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     except psycopg.OperationalError as exc:
         typer.secho(

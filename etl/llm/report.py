@@ -10,6 +10,7 @@ and after the last attempt the report fails instead of writing unverified text.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +20,8 @@ from etl.llm.client import TextModel
 from etl.llm.verify import Facts, Verification, verify_text
 
 SAMPLE_IDS = 10  # object IDs listed per rule in the facts
+SEVERITIES = ("ERROR", "WARNING")
+SECTIONS = {"ERROR": "## Errors", "WARNING": "## Warnings"}
 DEFAULT_ATTEMPTS = 3
 
 SYSTEM_PROMPT = """\
@@ -62,23 +65,23 @@ def facts_from(data) -> dict:
         found = [i for i in data.issues if i["rule_id"] == rule.rule_id]
         if not found:
             continue
-        ids = sorted({i["object_id"] for i in found if i["object_id"]})
-        # severity as reported (the catalogue says WARNING/ERROR for rules with both)
-        severities = sorted({i["severity"] for i in found})
+        ids = sorted({i["object_id"] for i in found if i["object_id"]}, key=_natural)
+        # Severity as reported (the catalogue says WARNING/ERROR for V07): a rule with any
+        # ERROR finding belongs in the Errors section, the split is kept per severity.
+        counts = {sev: sum(1 for i in found if i["severity"] == sev) for sev in SEVERITIES}
         rules.append(
             {
                 "rule_id": rule.rule_id,
                 "rule": rule.rule,
-                "severity": "/".join(severities),
+                "severity": "ERROR" if counts["ERROR"] else "WARNING",
                 "findings": rule.findings,
+                "findings_by_severity": {sev: n for sev, n in counts.items() if n},
                 "objects": rule.objects,
                 "quarantined_objects": rule.quarantined,
                 "example_object_ids": ids[:SAMPLE_IDS],
             }
         )
-    by_severity = {
-        sev: sum(1 for i in data.issues if i["severity"] == sev) for sev in ("ERROR", "WARNING")
-    }
+    by_severity = {sev: sum(1 for i in data.issues if i["severity"] == sev) for sev in SEVERITIES}
     return {
         "network": gate.network,
         "run_id": gate.run_id,
@@ -97,6 +100,35 @@ def facts_from(data) -> dict:
         "loaded_with_warnings": {"nodes": gate.warned["node"], "edges": gate.warned["edge"]},
         "rules": rules,
     }
+
+
+def _natural(object_id: str) -> tuple:
+    """Sort key that puts `3` before `10` and keeps text IDs in order."""
+    return tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in re.split(r"(\d+)", object_id)
+        if part
+    )
+
+
+def coverage_feedback(text: str, facts: dict) -> str:
+    """What a draft leaves out: a section with findings or a rule with findings; empty if none.
+
+    The verifier only checks numbers and IDs, so a draft such as "There are no errors."
+    would pass it; this check makes every rule with findings and its section appear.
+    """
+    missing_sections = [
+        SECTIONS[sev]
+        for sev in SEVERITIES
+        if facts.get(f"{sev.lower()}_findings") and SECTIONS[sev] not in text
+    ]
+    missing_rules = [r["rule_id"] for r in facts["rules"] if r["rule_id"] not in text]
+    parts = []
+    if missing_sections:
+        parts.append(f"Missing sections: {', '.join(missing_sections)}.")
+    if missing_rules:
+        parts.append(f"Describe every rule with findings; missing: {', '.join(missing_rules)}.")
+    return " ".join(parts)
 
 
 def _prompt(facts_json: str, feedback: str | None, draft: str | None) -> str:
@@ -132,9 +164,10 @@ def generate_report(
     for attempt in range(1, attempts + 1):
         draft = model.generate(_prompt(facts_json, feedback, draft), system=SYSTEM_PROMPT)
         check = verify_text(draft, known)
-        if check.ok and draft:
+        feedback = " ".join(f for f in (check.feedback(), coverage_feedback(draft, facts)) if f)
+        if not feedback and draft:
             return LLMReport(draft, attempt, check)
-        feedback = check.feedback() or "The draft was empty."
+        feedback = feedback or "The draft was empty."
     raise LLMReportError(
         f"No draft passed verification after {attempts} attempt(s). {feedback}", draft
     )
