@@ -155,7 +155,7 @@ Evaluation (`hdised evaluate [--run-id N] [--ground-truth PATH] [--out reports/e
 ## 8. LLM layer
 
 - Ollama + `qwen2.5-coder:7b` (about 5 GB VRAM), running natively on Windows (PC with RTX 2070).
-- **Report**: input is aggregated JSON from `validation.issues`; output is a readable report. Every number and ID in the text is checked against the JSON.
+- **Report** (`hdised llm-report [--model] [--attempts 3] [--out reports/llm_report.md]`, `etl/llm/report.py`): facts JSON built deterministically from the last transform (run, staging, quarantine, cascade, marts and per rule with findings: catalogue text, severity as reported, findings, objects, quarantined objects, up to 10 example object IDs, plus totals so the model never has to add up). The model (`etl/llm/client.py`, temperature 0, seed 42) writes Markdown prose; `etl/llm/verify.py` checks every number and ID in it against the facts, and a coverage check rejects a draft that leaves out a rule with findings or its `## Errors` / `## Warnings` section (so "there are no errors" cannot pass). A rule with any ERROR finding is listed as ERROR, with its findings split by severity. A rejected draft goes back with the verifier's feedback; after the last attempt the command exits with 1 and writes nothing, so the report never holds an unverified value. The file has the verified text and the facts JSON as an appendix. Not part of `run-all` (Ollama runs only on the PC).
 - **Text→Cypher**: context from the schema (`apoc.meta.schema`) + few-shot examples; `EXPLAIN` before execution, `READ` session, write clauses blocked, automatic `LIMIT`, timeout. Evaluation: 30 questions with reference queries, execution accuracy.
 
 ## 9. Environment

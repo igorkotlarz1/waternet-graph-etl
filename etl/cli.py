@@ -532,6 +532,60 @@ def run_all(
     typer.secho(f"Pipeline finished in {time.perf_counter() - start:.1f} s.", fg=typer.colors.GREEN)
 
 
+@app.command("llm-report")
+def llm_report(
+    run_id: Annotated[
+        int | None,
+        typer.Option(
+            "--run-id", help="Expected run (default: the run built by the last transform)."
+        ),
+    ] = None,
+    model: Annotated[
+        str | None, typer.Option("--model", help="Ollama model tag (default: settings).")
+    ] = None,
+    attempts: Annotated[
+        int, typer.Option("--attempts", min=1, help="Drafts to try before giving up.")
+    ] = 3,
+    out: Annotated[Path, typer.Option("--out", help="Markdown file with the report.")] = Path(
+        "reports/llm_report.md"
+    ),
+) -> None:
+    """Describe the validation results with the local LLM; every number and ID is verified."""
+    from urllib.error import HTTPError
+
+    import psycopg
+
+    from etl.llm.client import LLMError, OllamaClient
+    from etl.llm.report import LLMReportError, write_report
+
+    settings = get_settings()
+    client = OllamaClient.from_settings(settings, model=model)
+    typer.echo(f"Asking {client.model} at {client.base_url} (up to {attempts} attempt(s))...")
+    try:
+        report, path = write_report(
+            settings, client, client.model, out, run_id=run_id, attempts=attempts
+        )
+    except LLMReportError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        if exc.draft:
+            typer.echo(f"Last rejected draft (not written):\n{exc.draft}", err=True)
+        raise typer.Exit(code=1) from exc
+    except LLMError as exc:
+        # only a failed connection hints at the server; HTTP errors carry their own reason
+        down = isinstance(exc.__cause__, OSError) and not isinstance(exc.__cause__, HTTPError)
+        hint = " (is Ollama running?)" if down else ""
+        typer.secho(f"{exc}{hint}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    except psycopg.OperationalError as exc:
+        typer.secho(
+            f"Cannot connect to PostGIS ({str(exc).splitlines()[0]}).",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+    typer.secho(f"Report verified on attempt {report.attempts}: {path}", fg=typer.colors.GREEN)
+
+
 @app.command()
 def ask(
     question: Annotated[str, typer.Argument(help="Question about the network in English.")],
