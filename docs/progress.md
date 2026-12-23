@@ -19,7 +19,7 @@
 | 11 | done | 2026-12-18 |
 | 12 | done | 2026-12-18 |
 | 13 | done | 2026-12-19 |
-| 14 | in progress (client, verifier merged) | |
+| 14 | done (real model to check on the PC) | 2026-12-23 |
 | 15 | to do | |
 | 16 | in progress (README, code tour, diagram) | 2026-12-21 |
 
@@ -30,6 +30,12 @@
 - `wntr` 1.5.0 imports `six` without declaring it as a dependency; `six` is listed explicitly in `pyproject.toml`. Drop it once WNTR fixes its metadata.
 
 ## Session log
+
+### Session 14: LLM inconsistency report (2026-12-23)
+- Done (on top of the Ollama client and the number/ID verifier merged earlier): `etl/llm/report.py` and `hdised llm-report [--run-id] [--model] [--attempts 3] [--out reports/llm_report.md]`. Facts JSON from the last transform (gate counts, per rule with findings: catalogue text, severity as reported, counts, 10 example IDs, plus totals), a system prompt that forbids computed numbers, then up to `--attempts` drafts: each is checked by the verifier and a rejected one is sent back with its feedback. No verified draft means exit 1 and no file. The report holds the verified text and the facts as an appendix.
+- Tests (fake models): a draft with an invented number is rewritten after feedback; a model that keeps inventing values fails without text; on injected Net3 (seed 42) an honest model gives a report and a lying one leaves no file.
+- Not verified: a real model. The cloud container has no Ollama; check `uv run hdised llm-report` on the PC with `qwen2.5-coder:7b`.
+- Next step: rest of Session 16 (sample datasets, dbt docs, fresh-clone check), then Session 15.
 
 ### Session 16, part 1: MVP documentation (2026-12-21)
 - Done: `README.md` rewritten for the course instructor: MVP status mapped to the assignment requirements, own extensions, results on Net3, tech stack, quick start with `run-all`, commands, outputs, rules and queries, accurate repository layout. New `docs/code-tour.md`: a step-by-step tutorial through the code following one `run-all` (files, functions, inputs and outputs, what to look at after each step, tests, recipes). New `docs/pipeline-overview.svg` (high-level flow in the style of the architecture document, shown in the README) and `docs/pipeline-architecture.svg`: detailed as-built pipeline diagram with the tech stack per layer and the state of the LLM extension.

@@ -16,7 +16,7 @@
 - [x] **G6. Error report**: HTML, CSV and GeoPackage built from `validation.issues`.
 - [x] **G7. Validation evaluation**: precision, recall and F1 per rule against ground truth.
 - [x] **G8. Failure isolation**: Q7 with synthetic isolation valves.
-- [ ] **G9. LLM report**: description of inconsistencies with number verification.
+- [x] **G9. LLM report**: description of inconsistencies with number verification.
 - [ ] **G10. LLM text→Cypher**: natural-language questions, read-only, evaluated on 30 questions.
 
 ### Out of scope
@@ -126,7 +126,7 @@ Each session takes about 1–3 hours. The order is binding because sessions buil
 ### Session 14: LLM inconsistency report `[Dec 21–31]` · G9
 - **Scope**: `etl/llm/client.py` (Ollama HTTP), `etl/llm/report.py`, number and ID verifier.
 - **Acceptance criteria**:
-  - [ ] Report generated for data with errors; the verifier rejects text containing a number not present in the data (test with a fake model).
+  - [x] Report generated for data with errors; the verifier rejects text containing a number not present in the data (test with a fake model).
 
 ### Session 15: LLM text→Cypher `[Dec 21–31]` · G10
 - **Scope**: `etl/llm/text2cypher.py`, `hdised ask`, safeguards from `context.md` §8, 30-question set in `tests/llm/questions.yaml`, optional Streamlit chat.

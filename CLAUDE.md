@@ -43,6 +43,7 @@ uv run hdised transform              # dbt: staging, rules V01-V16, quality gate
 uv run hdised report                 # reports/<network>/run_<id>/: HTML, CSV, GeoPackage
 uv run hdised load-graph             # marts -> Neo4j (idempotent MERGE) + reconciliation
 uv run hdised queries                # Q1-Q8 from cypher/ -> terminal + reports/queries.md (needs APOC, GDS)
+uv run hdised llm-report             # LLM report of the validation results, numbers verified (needs Ollama)
 uv run hdised evaluate               # precision/recall/F1 per rule vs ground truth -> reports/evaluation.md
 uv run hdised run-all --inject       # whole pipeline on injected Net3 (without --inject: clean)
 uv run pytest -q -m "not e2e"        # tests without the end-to-end run

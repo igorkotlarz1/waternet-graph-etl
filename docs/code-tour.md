@@ -362,7 +362,9 @@ In progress (Sessions 14–15). What exists:
 - [`etl/llm/client.py`](../etl/llm/client.py): `OllamaClient.generate(prompt, system=...)` over plain HTTP to a local Ollama; the `TextModel` protocol lets tests plug in a fake model.
 - [`etl/llm/verify.py`](../etl/llm/verify.py): `Facts.from_json` collects every number and ID of the facts JSON; `verify_text` tokenizes the model's text and lists every number or ID that is not in the facts, so a report cannot invent data.
 
-Planned: the error report from `validation.issues` (Session 14) and `hdised ask`, which turns a question into read-only Cypher with `EXPLAIN`, a READ session and a `LIMIT` (Session 15). The LLM only reads results; it never decides what is an error and never writes (ADR-006).
+- [`etl/llm/report.py`](../etl/llm/report.py) (`hdised llm-report`): `build_facts` reads the last transform into a facts JSON (gate counts, per-rule counts, example IDs, totals); `generate_report` asks the model, verifies each draft and sends a rejected one back with the verifier's feedback; with no verified draft after `--attempts` it fails and writes nothing. Output: `reports/llm_report.md` with the facts as an appendix.
+
+Planned: `hdised ask`, which turns a question into read-only Cypher with `EXPLAIN`, a READ session and a `LIMIT` (Session 15). The LLM only reads results; it never decides what is an error and never writes (ADR-006).
 
 ## 15. Tests
 
@@ -377,7 +379,7 @@ Planned: the error report from `validation.issues` (Session 14) and `hdised ask`
 | `test_load_graph.py` | idempotency, tampered graph repaired, reconciliation failure rolls back |
 | `test_queries.py`, `test_evaluate.py` | every query runs, Q6 = V15, scoring |
 | `test_e2e.py` | both `run-all` variants through the CLI (marked `e2e`) |
-| `test_llm_*.py` | Ollama client errors, verifier |
+| `test_llm_*.py` | Ollama client errors, verifier, report with fake models |
 
 Database tests create a throwaway database and skip themselves when PostGIS or Neo4j is not reachable, so `pytest -m "not e2e"` works on a laptop without containers.
 

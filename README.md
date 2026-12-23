@@ -21,7 +21,7 @@ A detailed version with every module, schema and command: [`docs/pipeline-archit
 
 ## MVP status
 
-State on 21 December 2026: Sessions 1–13 are merged, the LLM layer (Sessions 14–15) is in progress.
+State on 23 December 2026: Sessions 1–14 are merged; text→Cypher (Session 15) is in progress.
 
 | Instructor requirement | Status | Where |
 |---|---|---|
@@ -41,7 +41,7 @@ Own extensions beyond the brief:
 | Rule evaluation: precision, recall and F1 per rule against the ground truth | done ([`etl/evaluate.py`](etl/evaluate.py)) |
 | Georeferencing to EPSG:2180 (Poland CS92), GeoPackage for QGIS | done ([`etl/georef.py`](etl/georef.py)) |
 | Failure isolation (Q7): which valves to close when a pipe bursts | done, with synthetic isolation valves |
-| Local LLM: error report with a number/ID verifier | in progress: Ollama client and verifier merged |
+| Local LLM: error report with a number/ID verifier (`hdised llm-report`) | done (Session 14) |
 | Local LLM: natural-language questions → read-only Cypher (`hdised ask`) | planned (Session 15) |
 
 Results on the EPANET network **Net3** (97 nodes, 119 links):
@@ -225,7 +225,7 @@ waternet-graph-etl/
 │   ├── queries.py               # runs cypher/q*.cypher, Q6 vs V15
 │   ├── evaluate.py              # precision / recall / F1 per rule
 │   ├── pipeline.py              # run-all
-│   └── llm/                     # Ollama client, number/ID verifier
+│   └── llm/                     # Ollama client, number/ID verifier, LLM report
 ├── dbt/
 │   ├── models/staging/          # stg_nodes, stg_edges
 │   ├── models/intermediate/     # int_components (degree, connected components)
