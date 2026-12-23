@@ -40,6 +40,7 @@ ISSUES_SQL = """
 select run_id, rule_id, severity, check_name, object_type, object_id, line_no,
        details::text, st_astext(geom)
 from validation.issues
+where run_id = %(run_id)s
 order by rule_id, check_name, object_type, object_id nulls first, line_no
 """
 # Geometry of a quarantined object: the first staging row with that ID that has one.
@@ -53,6 +54,7 @@ select q.object_type, q.object_id, q.reason, q.rule_ids, q.related_nodes,
              where q.object_type = 'edge' and e.edge_id = q.object_id and e.geom is not null
              order by e.line_no limit 1)))
 from validation.quarantine as q
+where q.run_id = %(run_id)s
 order by q.object_type desc, q.reason, q.object_id
 """
 GPKG_LAYERS = {
@@ -134,10 +136,13 @@ def fetch(settings: Settings, run_id: int | None = None) -> ReportData:
             f"The warehouse holds the results of run {gate.run_id}, not {run_id}: "
             f"run `hdised transform --run-id {run_id}` first."
         )
+    # Rows are read for the gate's run only, so a transform that finishes in between
+    # cannot mix the counts of one run with the findings of another.
+    params = {"run_id": gate.run_id}
     with psycopg.connect(settings.pg_conninfo) as conn:
         issues = [
             dict(zip(ISSUE_COLUMNS, row, strict=True))
-            for row in conn.execute(ISSUES_SQL).fetchall()
+            for row in conn.execute(ISSUES_SQL, params).fetchall()
         ]
         quarantine = [
             {
@@ -148,7 +153,7 @@ def fetch(settings: Settings, run_id: int | None = None) -> ReportData:
                 "related_nodes": list(r[4]),
                 "geom_wkt": r[5],
             }
-            for r in conn.execute(QUARANTINE_SQL).fetchall()
+            for r in conn.execute(QUARANTINE_SQL, params).fetchall()
         ]
     for issue in issues:
         issue["details"] = json.loads(issue["details"]) if issue["details"] else {}
